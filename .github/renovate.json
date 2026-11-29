@@ -2,13 +2,16 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
   "ignorePaths": [],
-  "dependencyDashboard": false,
+  "dependencyDashboard": { "enabled": false },
   "labels": ["dependencies"],
+  "commitMessagePrefix": "fix(deps):",
+  "commitMessageAction": "update",
   "minimumReleaseAge": "3 days",
   "minimumReleaseAgeBehaviour": "timestamp-optional",
   "platformAutomerge": false,
   "automergeStrategy": "squash",
   "rebaseWhen": "behind-base-branch",
+  "osvVulnerabilityAlerts": true,
   "postUpgradeTasks": {
     "commands": ["sh .github/scripts/changelog.sh dependency"],
     "dataFileTemplate": "{{{depName}}}\t{{#if (equals datasource 'docker')}}{{{currentValue}}}{{else}}{{#if currentVersion}}{{{currentVersion}}}{{else}}{{{currentValue}}}{{/if}}{{/if}}\t{{#if (equals datasource 'docker')}}{{{newValue}}}{{else}}{{#if newVersion}}{{{newVersion}}}{{else}}{{{newValue}}}{{/if}}{{/if}}\n",
@@ -19,7 +22,19 @@
       "matchManagers": ["github-actions"],
       "groupName": "GitHub Actions",
       "commitMessagePrefix": "ci:",
-      "automerge": true
+      "automerge": true,
+      "postUpgradeTasks": { "commands": [] }
+    },
+    {
+      "description": "Test tools reach no user, so they get no changelog line.",
+      "matchFileNames": ["tests/**"],
+      "commitMessagePrefix": "ci:",
+      "postUpgradeTasks": { "commands": [] }
+    },
+    {
+      "matchDepTypes": ["devDependencies"],
+      "commitMessagePrefix": "ci:",
+      "postUpgradeTasks": { "commands": [] }
     },
     {
       "description": "Runs on releases only, so no pull request check covers it.",
@@ -29,7 +44,6 @@
     },
     {
       "matchManagers": ["dockerfile", "docker-compose"],
-      "commitMessagePrefix": "build(docker):",
       "separateMinorPatch": true
     },
     {

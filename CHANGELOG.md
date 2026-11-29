@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file, in the format o
 
 ## [Unreleased]
 
+### Added
+
+- Images list their packages and carry a signed record of their build.
+
 ## [1.0.3] - 2026-11-11
 
 ### Dependencies

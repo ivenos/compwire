@@ -2,7 +2,7 @@
 # Integration tests mirroring examples/*.yaml (basic, multi-client, ipv6-endpoint).
 # Uses a Docker bridge network instead of host networking to run on one machine.
 # Requires Docker with NET_ADMIN and kernel >= 5.6.
-# Usage: sh test/integration_test.sh [IMAGE]
+# Usage: sh tests/integration_test.sh [IMAGE]
 set -eu
 
 IMAGE="${1:-compwire:integration-test}"

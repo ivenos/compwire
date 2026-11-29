@@ -7,6 +7,8 @@ body:
       value: |
         Please fill in as much detail as possible. Attach container logs (`docker compose logs`) when relevant.
 
+        Check anything an AI tool wrote against your own setup before you post it.
+
   - type: textarea
     id: description
     attributes:

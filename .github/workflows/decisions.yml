@@ -1,0 +1,21 @@
+name: Decisions
+
+on:
+  pull_request:
+    paths: ["docs/decisions/**"]
+  push:
+    branches: [main]
+    paths: ["docs/decisions/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the table against the files
+        run: sh .github/scripts/decisions.sh

@@ -1,10 +1,10 @@
 <div align="center">
 
-<img alt="compwire" src="https://raw.githubusercontent.com/ivenos/compwire/main/.github/assets/compwire-logo.svg" width="50%">
+<img alt="compwire" src=".github/assets/compwire-logo.svg" width="50%">
 
 <a href="https://hub.docker.com/r/ivenos/compwire"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/docker/size/ivenos/compwire.svg?variant=secondary&amp;mode=dark"><img alt="Docker Image Size" src="https://shieldcn.dev/docker/size/ivenos/compwire.svg?variant=secondary&amp;mode=light"></picture></a>
 <a href="https://hub.docker.com/r/ivenos/compwire"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/docker/pulls/ivenos/compwire.svg?variant=secondary&amp;mode=dark"><img alt="Docker Pulls" src="https://shieldcn.dev/docker/pulls/ivenos/compwire.svg?variant=secondary&amp;mode=light"></picture></a>
-<a href="https://github.com/ivenos/compwire/blob/main/LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/license-GPL_3.0.svg?variant=secondary&amp;mode=dark"><img alt="License" src="https://shieldcn.dev/badge/license-GPL_3.0.svg?variant=secondary&amp;mode=light"></picture></a>
+<a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/license-GPL_3.0.svg?variant=secondary&amp;mode=dark"><img alt="License" src="https://shieldcn.dev/badge/license-GPL_3.0.svg?variant=secondary&amp;mode=light"></picture></a>
 
 compwire is a minimal Docker image that runs WireGuard as a server or client, configured entirely via environment variables.
 
@@ -62,7 +62,7 @@ services:
 
 `WG_ADDRESS` has to match what the server sets in `WG_PEER_<ID>_ALLOWED_IPS` for this client. Otherwise the handshake succeeds, but the server drops every packet.
 
-Start both with `docker compose up -d`. The [examples](https://github.com/ivenos/compwire/tree/main/examples) cover several clients, a full tunnel, an IPv6 endpoint and Docker secrets.
+Start both with `docker compose up -d`. The [examples](examples) cover several clients, a full tunnel, an IPv6 endpoint and Docker secrets.
 
 ## Environment variables
 
@@ -124,11 +124,11 @@ A full-tunnel client also needs this on its own host:
 sysctl -w net.ipv4.conf.all.src_valid_mark=1
 ```
 
-Neither can be set from inside the container. The matching iptables rules are in the [full-tunnel](https://github.com/ivenos/compwire/blob/main/examples/full-tunnel.yaml) and [multi-client](https://github.com/ivenos/compwire/blob/main/examples/multi-client.yaml) examples.
+Neither can be set from inside the container. The matching iptables rules are in the [full-tunnel](examples/full-tunnel.yaml) and [multi-client](examples/multi-client.yaml) examples.
 
 ## License
 
-Copyright © Iven Schlösser. compwire is free software, licensed under the [GNU General Public License v3.0 only](https://github.com/ivenos/compwire/blob/main/LICENSE). You may use, modify and redistribute it. Anyone distributing a modified version must release it under the same license and make its source code available.
+Copyright © Iven Schlösser. compwire is free software, licensed under the [GNU General Public License v3.0 only](LICENSE). You may use, modify and redistribute it. Anyone distributing a modified version must release it under the same license and make its source code available.
 
 The Docker image is built on Alpine Linux and ships wireguard-tools and other packages, each under its own license.
 
