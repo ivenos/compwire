@@ -126,6 +126,10 @@ sysctl -w net.ipv4.conf.all.src_valid_mark=1
 
 Neither can be set from inside the container. The matching iptables rules are in the [full-tunnel](examples/full-tunnel.yaml) and [multi-client](examples/multi-client.yaml) examples.
 
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to contribute and how the project is maintained.
+
 ## License
 
 Copyright © Iven Schlösser. compwire is free software, licensed under the [GNU General Public License v3.0 only](LICENSE). You may use, modify and redistribute it. Anyone distributing a modified version must release it under the same license and make its source code available.

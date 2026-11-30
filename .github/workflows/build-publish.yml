@@ -18,7 +18,7 @@ env:
   DOCKERHUB_IMAGE: ivenos/compwire
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-image-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -26,61 +26,16 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          ref: ${{ inputs.tag }}
-
-      - name: Shellcheck
-        run: shellcheck entrypoint.sh tests/run_tests.sh tests/integration_test.sh
-
-      - name: Run tests
-        run: sh tests/run_tests.sh
-
-      - name: Check the compose files parse
-        run: |
-          for f in examples/*.yaml; do
-            echo "$f"
-            docker compose -f "$f" config -q
-          done
-
-      - name: Run tests under busybox ash
-        # The Dockerfile is the only place Renovate bumps the base image.
-        run: |
-          base=$(awk '/^FROM /{print $2; exit}' Dockerfile)
-          echo "Base image: $base"
-          tar c entrypoint.sh Dockerfile tests \
-            | docker run --rm -i "$base" sh -c 'mkdir /w && cd /w && tar x && sh tests/run_tests.sh'
-
-  integration:
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
-    needs: test
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [ubuntu-latest, ubuntu-26.04-arm]
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          ref: ${{ inputs.tag }}
-
-      - name: Build image
-        run: docker build -t compwire:test .
-
-      - name: Run integration tests
-        run: sh tests/integration_test.sh compwire:test
+    uses: ./.github/workflows/test.yml
+    with:
+      ref: ${{ inputs.tag }}
 
   build:
-    needs: [test, integration]
+    needs: test
     if: >-
       github.repository == 'ivenos/compwire' &&
       github.event_name != 'pull_request' &&
-      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+      (github.ref == 'refs/heads/main' || inputs.tag != '')
     environment:
       name: release
       deployment: false
@@ -286,30 +241,9 @@ jobs:
           subject-digest: ${{ steps.manifest.outputs.digest }}
 
   dockerhub-readme:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
     needs: push
-    environment:
-      name: release
-      deployment: false
-    permissions:
-      contents: read
-
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          ref: ${{ inputs.tag }}
-
-      - name: Write the Docker Hub description
-        env:
-          REF: ${{ inputs.tag || github.sha }}
-        run: sh .github/scripts/dockerhub-description.sh "$GITHUB_REPOSITORY" "$REF" > "$RUNNER_TEMP/dockerhub.md"
-
-      - name: Update the Docker Hub description
-        uses: peter-evans/dockerhub-description@v5
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-          repository: ${{ env.DOCKERHUB_IMAGE }}
-          readme-filepath: ${{ runner.temp }}/dockerhub.md
+    if: inputs.tag != '' && !contains(inputs.tag, '-')
+    uses: ./.github/workflows/dockerhub.yml
+    with:
+      ref: ${{ inputs.tag }}
+    secrets: inherit

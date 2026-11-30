@@ -2,10 +2,10 @@ name: Decisions
 
 on:
   pull_request:
-    paths: ["docs/decisions/**"]
+    paths: ["docs/decisions/**", .github/scripts/decisions.sh, .github/workflows/decisions.yml]
   push:
     branches: [main]
-    paths: ["docs/decisions/**"]
+    paths: ["docs/decisions/**", .github/scripts/decisions.sh, .github/workflows/decisions.yml]
 
 permissions:
   contents: read
@@ -16,6 +16,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Check the table against the files
         run: sh .github/scripts/decisions.sh

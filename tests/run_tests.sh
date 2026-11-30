@@ -8,7 +8,11 @@ FAIL=0
 SCRIPT="$(cd "$(dirname "$0")/.." && pwd)/entrypoint.sh"
 
 # validate_wg_key enforces 44-char base64 keys - pad distinctive prefixes to that shape.
-fake_key() { _fk="$1"; while [ "${#_fk}" -lt 43 ]; do _fk="${_fk}A"; done; printf '%s=' "$_fk"; }
+fake_key() {
+  _fk="$1"
+  while [ "${#_fk}" -lt 43 ]; do _fk="${_fk}A"; done
+  printf '%s=' "$_fk"
+}
 K_PRIV="$(fake_key FAKEPRIV123)"
 K_PRIV2="$(fake_key FAKEPRIVUNIQUE)"
 K_PRIVFILE="$(fake_key PRIVFF)"
@@ -24,12 +28,20 @@ K_CLPSKFILE="$(fake_key CLPSKFF)"
 # Right length, wrong alphabet - the only way to reach the charset message.
 K_BADCHAR="$(fake_key 'BAD!KEY')"
 
-ok()   { echo "  [PASS] $*"; PASS=$(( PASS + 1 )); }
-fail() { echo "  [FAIL] $*"; FAIL=$(( FAIL + 1 )); }
+ok() {
+  echo "  [PASS] $*"
+  PASS=$((PASS + 1))
+}
+fail() {
+  echo "  [FAIL] $*"
+  FAIL=$((FAIL + 1))
+}
 
 # -e and -- on every grep below, or a pattern like "-d wg0" is read as an option.
 assert_contains() {
-  label="$1"; pattern="$2"; file="$3"
+  label="$1"
+  pattern="$2"
+  file="$3"
   if [ ! -f "$file" ]; then
     fail "$label -- $file was not created"
     return 0
@@ -38,12 +50,16 @@ assert_contains() {
     ok "$label"
   else
     fail "$label -- '$pattern' not found in $file"
-    echo "--- Contents of $file ---"; cat "$file" || true; echo "-------------------------"
+    echo "--- Contents of $file ---"
+    cat "$file" || true
+    echo "-------------------------"
   fi
 }
 
 assert_not_contains() {
-  label="$1"; pattern="$2"; file="$3"
+  label="$1"
+  pattern="$2"
+  file="$3"
   # Without this the missing file makes grep fail and the assertion reports PASS.
   if [ ! -f "$file" ]; then
     fail "$label -- $file was not created"
@@ -57,21 +73,27 @@ assert_not_contains() {
 }
 
 assert_stdout_contains() {
-  label="$1"; pattern="$2"
+  label="$1"
+  pattern="$2"
   if grep -qFe "$pattern" -- "$TMPDIR_TEST/stdout.txt"; then
     ok "$label"
   else
     fail "$label -- '$pattern' not in output"
-    echo "--- Output ---"; cat "$TMPDIR_TEST/stdout.txt" || true; echo "--------------"
+    echo "--- Output ---"
+    cat "$TMPDIR_TEST/stdout.txt" || true
+    echo "--------------"
   fi
 }
 
 # A message can name the right variable and still give the wrong cause.
 assert_stdout_not_contains() {
-  label="$1"; pattern="$2"
+  label="$1"
+  pattern="$2"
   if grep -qFe "$pattern" -- "$TMPDIR_TEST/stdout.txt"; then
     fail "$label -- '$pattern' should not be in output"
-    echo "--- Output ---"; cat "$TMPDIR_TEST/stdout.txt" || true; echo "--------------"
+    echo "--- Output ---"
+    cat "$TMPDIR_TEST/stdout.txt" || true
+    echo "--------------"
   else
     ok "$label"
   fi
@@ -82,7 +104,7 @@ setup_mock_env() {
   MOCK_BIN="$TMPDIR_TEST/bin"
   mkdir -p "$MOCK_BIN"
 
-  cat > "$MOCK_BIN/wg" <<'EOF'
+  cat >"$MOCK_BIN/wg" <<'EOF'
 #!/bin/sh
 # MOCK_WG_LOG is the only way to see a monitor still polling after the teardown.
 [ -n "${MOCK_WG_LOG:-}" ] && printf '%s\n' "$*" >> "$MOCK_WG_LOG"
@@ -164,7 +186,7 @@ EOF
   chmod +x "$MOCK_BIN/wg"
 
   # Only present in the image, so an unmocked call is invisible here.
-  cat > "$MOCK_BIN/resolvconf" <<'EOF'
+  cat >"$MOCK_BIN/resolvconf" <<'EOF'
 #!/bin/sh
 [ -n "${MOCK_RESOLVCONF_LOG:-}" ] && printf '%s\n' "$*" >> "$MOCK_RESOLVCONF_LOG"
 exit 0
@@ -172,12 +194,12 @@ EOF
   chmod +x "$MOCK_BIN/resolvconf"
 
   for cmd in sysctl iptables ip6tables; do
-    printf '#!/bin/sh\nexit 0\n' > "$MOCK_BIN/$cmd"
+    printf '#!/bin/sh\nexit 0\n' >"$MOCK_BIN/$cmd"
     chmod +x "$MOCK_BIN/$cmd"
   done
 
   # ENVDUMP records what wg-quick and the hooks inherit, LOG every call.
-  cat > "$MOCK_BIN/wg-quick" <<'EOF'
+  cat >"$MOCK_BIN/wg-quick" <<'EOF'
 #!/bin/sh
 [ -n "${MOCK_WGQUICK_LOG:-}" ] && printf '%s\n' "$*" >> "$MOCK_WGQUICK_LOG"
 [ -n "${MOCK_WGQUICK_ENVDUMP:-}" ] && env > "$MOCK_WGQUICK_ENVDUMP"
@@ -205,7 +227,7 @@ EOF
   chmod +x "$MOCK_BIN/wg-quick"
 
   # Must report "no such interface" by default; MOCK_IFACE_EXISTS=1 flips it.
-  cat > "$MOCK_BIN/ip" <<'EOF'
+  cat >"$MOCK_BIN/ip" <<'EOF'
 #!/bin/sh
 case "$*" in
   "link show dev "*) [ -n "${MOCK_IP_DELAY:-}" ] && /bin/sleep "$MOCK_IP_DELAY"
@@ -222,7 +244,7 @@ EOF
 
   # Exits at once so the wait loop terminates; MOCK_SLEEP_REAL pauses instead.
   # MOCK_SLEEP_LOG keeps the monitor's own interval observable.
-  cat > "$MOCK_BIN/sleep" <<'EOF'
+  cat >"$MOCK_BIN/sleep" <<'EOF'
 #!/bin/sh
 [ -n "${MOCK_SLEEP_LOG:-}" ] && printf '%s\n' "$1" >> "$MOCK_SLEEP_LOG"
 [ "${MOCK_SLEEP_REAL:-0}" = "1" ] && exec /bin/sleep 0.01
@@ -233,7 +255,7 @@ EOF
   # Parks the script between the config write and the traps. Only on `sort -V`:
   # the entrypoint's first sort is the blank sweep, long before the config.
   _real_sort="$(command -v sort)"
-  cat > "$MOCK_BIN/sort" <<EOF
+  cat >"$MOCK_BIN/sort" <<EOF
 #!/bin/sh
 case " \$* " in *" -V "*) [ -n "\${MOCK_SORT_DELAY:-}" ] && /bin/sleep "\$MOCK_SORT_DELAY" ;; esac
 exec "$_real_sort" "\$@"
@@ -249,20 +271,21 @@ EOF
 cleanup_mock_env() {
   rm -rf "$TMPDIR_TEST"
   # Without this PATH accumulates a dead mock dir per test.
-  PATH="$ORIG_PATH"; export PATH
+  PATH="$ORIG_PATH"
+  export PATH
   # Left set, the next test silently runs against an interface that is not there.
   unset MOCK_IFACE_EXISTS MOCK_IFACE_PUBKEY MOCK_WGQUICK_FAIL MOCK_WGQUICK_DOWNFAIL \
-        MOCK_WGQUICK_LOG MOCK_WGQUICK_ENVDUMP MOCK_WGSHOW_FAIL MOCK_PUBKEY_FAIL \
-        MOCK_HANDSHAKE MOCK_HANDSHAKE2 MOCK_HANDSHAKE_AFTER MOCK_HS_GONE_AFTER MOCK_NO_PEERS MOCK_WG_LOG \
-        MOCK_FLAG MOCK_SLEEP_REAL MOCK_SLEEP_LOG MOCK_SORT_DELAY MOCK_HS_SEQ MOCK_HS_SEQ_STATE \
-        MOCK_IFACE_FLAG MOCK_CLAIM_PROBE MOCK_IPDEL_FAIL MOCK_IP_DELAY MOCK_RESOLVCONF_LOG 2>/dev/null || true
+    MOCK_WGQUICK_LOG MOCK_WGQUICK_ENVDUMP MOCK_WGSHOW_FAIL MOCK_PUBKEY_FAIL \
+    MOCK_HANDSHAKE MOCK_HANDSHAKE2 MOCK_HANDSHAKE_AFTER MOCK_HS_GONE_AFTER MOCK_NO_PEERS MOCK_WG_LOG \
+    MOCK_FLAG MOCK_SLEEP_REAL MOCK_SLEEP_LOG MOCK_SORT_DELAY MOCK_HS_SEQ MOCK_HS_SEQ_STATE \
+    MOCK_IFACE_FLAG MOCK_CLAIM_PROBE MOCK_IPDEL_FAIL MOCK_IP_DELAY MOCK_RESOLVCONF_LOG 2>/dev/null || true
 }
 
 # Every absolute path the entrypoint writes to has to land inside TMPDIR_TEST.
 # Keep in step with entrypoint.sh. The argument replaces the sleep-infinity wait.
 patch_entrypoint() {
   PATCHED="$TMPDIR_TEST/entrypoint_patched.sh"
-  sed "s|/etc/wireguard|$WG_CONFIG_DIR|g; s|/etc/resolv.conf|$TMPDIR_TEST/resolv.conf|g; s|/run/compwire|$TMPDIR_TEST/run/compwire|g; s|mkdir -p /run |mkdir -p $TMPDIR_TEST/run |g" "$SCRIPT" > "$PATCHED"
+  sed "s|/etc/wireguard|$WG_CONFIG_DIR|g; s|/etc/resolv.conf|$TMPDIR_TEST/resolv.conf|g; s|/run/compwire|$TMPDIR_TEST/run/compwire|g; s|mkdir -p /run |mkdir -p $TMPDIR_TEST/run |g" "$SCRIPT" >"$PATCHED"
   # Taken where the script would sleep, so assertions can read what it wrote.
   sed -i "/sleep infinity/,/wait/c\\cp -p \"\$CFG\" \"\$CFG.written\" 2>/dev/null || true; ${1:-exit 0}" "$PATCHED"
   chmod +x "$PATCHED"
@@ -280,7 +303,7 @@ run_entrypoint_lingering() {
   set_config_paths wg0
   patch_entrypoint '/bin/sleep 1'
   run_patched env -i PATH="$PATH" "MOCK_IFACE_EXISTS=${MOCK_IFACE_EXISTS:-0}" MOCK_SLEEP_REAL=1 "MOCK_CONFDIR=$WG_CONFIG_DIR" "$@" \
-    sh "$PATCHED" > "$TMPDIR_TEST/stdout.txt" 2>&1
+    sh "$PATCHED" >"$TMPDIR_TEST/stdout.txt" 2>&1
 }
 
 # A hang is a failure, not a 10-minute CI timeout with no output.
@@ -301,25 +324,26 @@ run_entrypoint() {
   set_config_paths "$_iface"
   patch_entrypoint
   run_patched env -i PATH="$PATH" "MOCK_IFACE_EXISTS=${MOCK_IFACE_EXISTS:-0}" "MOCK_CONFDIR=$WG_CONFIG_DIR" "$@" \
-    sh "$PATCHED" > "$TMPDIR_TEST/stdout.txt" 2>&1
+    sh "$PATCHED" >"$TMPDIR_TEST/stdout.txt" 2>&1
 }
 
 # Same, but invokes the script with a subcommand argument.
 run_subcommand() {
-  _arg="$1"; shift
+  _arg="$1"
+  shift
   set_config_paths wg0
   patch_entrypoint
   run_patched env -i PATH="$PATH" "MOCK_IFACE_EXISTS=${MOCK_IFACE_EXISTS:-0}" "MOCK_CONFDIR=$WG_CONFIG_DIR" "$@" \
-    sh "$PATCHED" "$_arg" > "$TMPDIR_TEST/stdout.txt" 2>&1
+    sh "$PATCHED" "$_arg" >"$TMPDIR_TEST/stdout.txt" 2>&1
 }
 
 echo ""
 echo "=== Test 1: Server - no peers (warning, interface block written) ==="
 setup_mock_env
 run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" || true
-assert_contains     "Interface Address default"  "Address    = 10.77.0.1/24"  "$CONFIG_FILE"
-assert_contains     "Interface ListenPort"        "ListenPort = 51820"          "$CONFIG_FILE"
-assert_contains     "PrivateKey written"          "PrivateKey = $K_PRIV"    "$CONFIG_FILE"
+assert_contains "Interface Address default" "Address    = 10.77.0.1/24" "$CONFIG_FILE"
+assert_contains "Interface ListenPort" "ListenPort = 51820" "$CONFIG_FILE"
+assert_contains "PrivateKey written" "PrivateKey = $K_PRIV" "$CONFIG_FILE"
 if grep -qF "No peers configured" "$TMPDIR_TEST/stdout.txt" 2>/dev/null; then
   ok "No-peers warning produced"
 else
@@ -331,9 +355,9 @@ echo ""
 echo "=== Test 2: Server - single named peer ==="
 setup_mock_env
 run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" "WG_PEER_BERLIN_PUBKEY=$K_BERLIN" WG_PEER_BERLIN_ALLOWED_IPS=10.77.0.2/32 || true
-assert_contains "Peer block present"   "[Peer]"                              "$CONFIG_FILE"
-assert_contains "Peer PublicKey"       "PublicKey           = $K_BERLIN"     "$CONFIG_FILE"
-assert_contains "Peer AllowedIPs"      "AllowedIPs          = 10.77.0.2/32"  "$CONFIG_FILE"
+assert_contains "Peer block present" "[Peer]" "$CONFIG_FILE"
+assert_contains "Peer PublicKey" "PublicKey           = $K_BERLIN" "$CONFIG_FILE"
+assert_contains "Peer AllowedIPs" "AllowedIPs          = 10.77.0.2/32" "$CONFIG_FILE"
 assert_not_contains "No PresharedKey without PSK" "PresharedKey" "$CONFIG_FILE"
 cleanup_mock_env
 
@@ -341,23 +365,23 @@ echo ""
 echo "=== Test 3: Server - multiple peers (named + numbered) ==="
 setup_mock_env
 run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" "WG_PEER_BERLIN_PUBKEY=$K_BERLIN" WG_PEER_BERLIN_ALLOWED_IPS=10.77.0.2/32,192.168.10.0/24 "WG_PEER_0_PUBKEY=$K_NUM" WG_PEER_0_ALLOWED_IPS=10.77.0.3/32 || true
-assert_contains "Berlin peer present"   "PublicKey           = $K_BERLIN"              "$CONFIG_FILE"
-assert_contains "Berlin AllowedIPs"     "AllowedIPs          = 10.77.0.2/32,192.168.10.0/24" "$CONFIG_FILE"
-assert_contains "Numbered peer present" "PublicKey           = $K_NUM"             "$CONFIG_FILE"
-assert_contains "Numbered AllowedIPs"   "AllowedIPs          = 10.77.0.3/32"           "$CONFIG_FILE"
+assert_contains "Berlin peer present" "PublicKey           = $K_BERLIN" "$CONFIG_FILE"
+assert_contains "Berlin AllowedIPs" "AllowedIPs          = 10.77.0.2/32,192.168.10.0/24" "$CONFIG_FILE"
+assert_contains "Numbered peer present" "PublicKey           = $K_NUM" "$CONFIG_FILE"
+assert_contains "Numbered AllowedIPs" "AllowedIPs          = 10.77.0.3/32" "$CONFIG_FILE"
 cleanup_mock_env
 
 echo ""
 echo "=== Test 4: Server - peer with inline PSK ==="
 setup_mock_env
 run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" "WG_PEER_BERLIN_PUBKEY=$K_BERLIN" WG_PEER_BERLIN_ALLOWED_IPS=10.77.0.2/32 "WG_PEER_BERLIN_PSK=$K_PSK" || true
-assert_contains "PSK in peer block"    "PresharedKey        = $K_PSK"  "$CONFIG_FILE"
+assert_contains "PSK in peer block" "PresharedKey        = $K_PSK" "$CONFIG_FILE"
 cleanup_mock_env
 
 echo ""
 echo "=== Test 5: Server - peer PSK from file ==="
 setup_mock_env
-echo "$K_PSKFILE" > "$TMPDIR_TEST/peer_psk.txt"
+echo "$K_PSKFILE" >"$TMPDIR_TEST/peer_psk.txt"
 run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" "WG_PEER_BERLIN_PUBKEY=$K_BERLIN" WG_PEER_BERLIN_ALLOWED_IPS=10.77.0.2/32 "WG_PEER_BERLIN_PSK_FILE=$TMPDIR_TEST/peer_psk.txt" || true
 assert_contains "PSK from file in config" "PresharedKey        = $K_PSKFILE" "$CONFIG_FILE"
 cleanup_mock_env
@@ -376,34 +400,34 @@ echo ""
 echo "=== Test 7: Client - minimal config ==="
 setup_mock_env
 run_entrypoint WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" "WG_SERVER_PUBKEY=$K_SRVPUB" WG_SERVER_ENDPOINT=1.2.3.4:51820 || true
-assert_contains "Interface Address default"     "Address    = 10.77.0.2/32"           "$CONFIG_FILE"
-assert_contains "Server PublicKey"              "PublicKey           = $K_SRVPUB"      "$CONFIG_FILE"
-assert_contains "Endpoint set"                  "Endpoint            = 1.2.3.4:51820"  "$CONFIG_FILE"
-assert_contains "PersistentKeepalive default"   "PersistentKeepalive = 25"             "$CONFIG_FILE"
-assert_contains "AllowedIPs default"            "AllowedIPs          = 10.77.0.1/32"  "$CONFIG_FILE"
-assert_not_contains "No PresharedKey by default" "PresharedKey"                        "$CONFIG_FILE"
-assert_not_contains "No ListenPort without WG_PORT (client)" "ListenPort"             "$CONFIG_FILE"
+assert_contains "Interface Address default" "Address    = 10.77.0.2/32" "$CONFIG_FILE"
+assert_contains "Server PublicKey" "PublicKey           = $K_SRVPUB" "$CONFIG_FILE"
+assert_contains "Endpoint set" "Endpoint            = 1.2.3.4:51820" "$CONFIG_FILE"
+assert_contains "PersistentKeepalive default" "PersistentKeepalive = 25" "$CONFIG_FILE"
+assert_contains "AllowedIPs default" "AllowedIPs          = 10.77.0.1/32" "$CONFIG_FILE"
+assert_not_contains "No PresharedKey by default" "PresharedKey" "$CONFIG_FILE"
+assert_not_contains "No ListenPort without WG_PORT (client)" "ListenPort" "$CONFIG_FILE"
 cleanup_mock_env
 
 echo ""
 echo "=== Test 8: Client - custom AllowedIPs and port ==="
 setup_mock_env
 run_entrypoint WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" "WG_SERVER_PUBKEY=$K_SRVPUB" WG_SERVER_ENDPOINT=1.2.3.4:51820 WG_ALLOWED_IPS=0.0.0.0/0 WG_PORT=12345 || true
-assert_contains "Custom AllowedIPs"   "AllowedIPs          = 0.0.0.0/0"  "$CONFIG_FILE"
-assert_contains "Custom port"         "ListenPort = 12345"                "$CONFIG_FILE"
+assert_contains "Custom AllowedIPs" "AllowedIPs          = 0.0.0.0/0" "$CONFIG_FILE"
+assert_contains "Custom port" "ListenPort = 12345" "$CONFIG_FILE"
 cleanup_mock_env
 
 echo ""
 echo "=== Test 9: Client - with inline PSK ==="
 setup_mock_env
 run_entrypoint WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" "WG_SERVER_PUBKEY=$K_SRVPUB" WG_SERVER_ENDPOINT=1.2.3.4:51820 "WG_PSK=$K_CLPSK" || true
-assert_contains "Client PSK present"  "PresharedKey        = $K_CLPSK"  "$CONFIG_FILE"
+assert_contains "Client PSK present" "PresharedKey        = $K_CLPSK" "$CONFIG_FILE"
 cleanup_mock_env
 
 echo ""
 echo "=== Test 10: Client - PSK from file ==="
 setup_mock_env
-echo "$K_CLPSKFILE" > "$TMPDIR_TEST/client_psk.txt"
+echo "$K_CLPSKFILE" >"$TMPDIR_TEST/client_psk.txt"
 run_entrypoint WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" "WG_SERVER_PUBKEY=$K_SRVPUB" WG_SERVER_ENDPOINT=1.2.3.4:51820 "WG_PSK_FILE=$TMPDIR_TEST/client_psk.txt" || true
 assert_contains "Client PSK from file" "PresharedKey        = $K_CLPSKFILE" "$CONFIG_FILE"
 cleanup_mock_env
@@ -411,7 +435,7 @@ cleanup_mock_env
 echo ""
 echo "=== Test 11: WG_PRIVATE_KEY_FILE ==="
 setup_mock_env
-echo "$K_PRIVFILE" > "$TMPDIR_TEST/privkey.txt"
+echo "$K_PRIVFILE" >"$TMPDIR_TEST/privkey.txt"
 run_entrypoint WG_ROLE=client "WG_PRIVATE_KEY_FILE=$TMPDIR_TEST/privkey.txt" "WG_SERVER_PUBKEY=$K_SRVPUB" WG_SERVER_ENDPOINT=1.2.3.4:51820 || true
 assert_contains "PrivateKey loaded from file" "PrivateKey = $K_PRIVFILE" "$CONFIG_FILE"
 cleanup_mock_env
@@ -564,38 +588,38 @@ echo ""
 echo "=== Test 22: DNS written to [Interface] ==="
 setup_mock_env
 run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" WG_DNS=1.1.1.1,8.8.8.8 || true
-assert_contains "DNS line present"  "DNS        = 1.1.1.1,8.8.8.8"  "$CONFIG_FILE"
+assert_contains "DNS line present" "DNS        = 1.1.1.1,8.8.8.8" "$CONFIG_FILE"
 cleanup_mock_env
 
 echo ""
 echo "=== Test 23: MTU written to [Interface] ==="
 setup_mock_env
 run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" WG_MTU=1420 || true
-assert_contains "MTU line present"  "MTU        = 1420"  "$CONFIG_FILE"
+assert_contains "MTU line present" "MTU        = 1420" "$CONFIG_FILE"
 cleanup_mock_env
 
 echo ""
 echo "=== Test 24: Table written to [Interface] ==="
 setup_mock_env
 run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" WG_TABLE=off || true
-assert_contains "Table=off present"   "Table      = off"  "$CONFIG_FILE"
+assert_contains "Table=off present" "Table      = off" "$CONFIG_FILE"
 cleanup_mock_env
 setup_mock_env
 run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" WG_TABLE=auto || true
-assert_contains "Table=auto present"  "Table      = auto" "$CONFIG_FILE"
+assert_contains "Table=auto present" "Table      = auto" "$CONFIG_FILE"
 cleanup_mock_env
 setup_mock_env
 run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" WG_TABLE=200 || true
-assert_contains "Table=200 present"   "Table      = 200"  "$CONFIG_FILE"
+assert_contains "Table=200 present" "Table      = 200" "$CONFIG_FILE"
 cleanup_mock_env
 
 echo ""
 echo "=== Test 25: Hooks written to [Interface] ==="
 setup_mock_env
 run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" WG_PRE_UP=do-preup WG_POST_UP=do-postup WG_PRE_DOWN=do-predown WG_POST_DOWN=do-postdown || true
-assert_contains "PreUp present"    "PreUp      = do-preup"    "$CONFIG_FILE"
-assert_contains "PostUp present"   "PostUp     = do-postup"   "$CONFIG_FILE"
-assert_contains "PreDown present"  "PreDown    = do-predown"  "$CONFIG_FILE"
+assert_contains "PreUp present" "PreUp      = do-preup" "$CONFIG_FILE"
+assert_contains "PostUp present" "PostUp     = do-postup" "$CONFIG_FILE"
+assert_contains "PreDown present" "PreDown    = do-predown" "$CONFIG_FILE"
 assert_contains "PostDown present" "PostDown   = do-postdown" "$CONFIG_FILE"
 cleanup_mock_env
 
@@ -603,13 +627,13 @@ echo ""
 echo "=== Test 26: Hooks absent when not set ==="
 setup_mock_env
 run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" || true
-assert_not_contains "No PreUp"    "PreUp"    "$CONFIG_FILE"
-assert_not_contains "No PostUp"   "PostUp"   "$CONFIG_FILE"
-assert_not_contains "No PreDown"  "PreDown"  "$CONFIG_FILE"
+assert_not_contains "No PreUp" "PreUp" "$CONFIG_FILE"
+assert_not_contains "No PostUp" "PostUp" "$CONFIG_FILE"
+assert_not_contains "No PreDown" "PreDown" "$CONFIG_FILE"
 assert_not_contains "No PostDown" "PostDown" "$CONFIG_FILE"
-assert_not_contains "No DNS"      "DNS"      "$CONFIG_FILE"
-assert_not_contains "No MTU"      "MTU"      "$CONFIG_FILE"
-assert_not_contains "No Table"    "Table"    "$CONFIG_FILE"
+assert_not_contains "No DNS" "DNS" "$CONFIG_FILE"
+assert_not_contains "No MTU" "MTU" "$CONFIG_FILE"
+assert_not_contains "No Table" "Table" "$CONFIG_FILE"
 cleanup_mock_env
 
 echo ""
@@ -912,7 +936,7 @@ else
   ok "Out-of-range CIDR prefix fails correctly"
 fi
 if run_entrypoint WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" "WG_SERVER_PUBKEY=$K_SRVPUB" \
-   WG_SERVER_ENDPOINT=1.2.3.4:99999999999999999999; then
+  WG_SERVER_ENDPOINT=1.2.3.4:99999999999999999999; then
   fail "Out-of-range endpoint port should fail"
 else
   ok "Out-of-range endpoint port fails correctly"
@@ -922,7 +946,7 @@ cleanup_mock_env
 echo ""
 echo "=== Test 53: Empty secret files are rejected, never silently dropped ==="
 setup_mock_env
-: > "$TMPDIR_TEST/empty"
+: >"$TMPDIR_TEST/empty"
 if run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY_FILE=$TMPDIR_TEST/empty"; then
   fail "Empty WG_PRIVATE_KEY_FILE should fail"
 else
@@ -930,13 +954,13 @@ else
 fi
 assert_stdout_contains "Empty key file is named as empty" "WG_PRIVATE_KEY_FILE is empty"
 if run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" "WG_PEER_BERLIN_PUBKEY=$K_BERLIN" \
-   WG_PEER_BERLIN_ALLOWED_IPS=10.77.0.2/32 "WG_PEER_BERLIN_PSK_FILE=$TMPDIR_TEST/empty"; then
+  WG_PEER_BERLIN_ALLOWED_IPS=10.77.0.2/32 "WG_PEER_BERLIN_PSK_FILE=$TMPDIR_TEST/empty"; then
   fail "Empty peer PSK file should fail (peer would silently lose its PSK)"
 else
   ok "Empty peer PSK file fails correctly"
 fi
 if run_entrypoint WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" "WG_SERVER_PUBKEY=$K_SRVPUB" \
-   WG_SERVER_ENDPOINT=1.2.3.4:51820 "WG_PSK_FILE=$TMPDIR_TEST/empty"; then
+  WG_SERVER_ENDPOINT=1.2.3.4:51820 "WG_PSK_FILE=$TMPDIR_TEST/empty"; then
   fail "Empty client PSK file should fail"
 else
   ok "Empty client PSK file fails correctly"
@@ -953,14 +977,14 @@ else
 fi
 assert_stdout_contains "Missing key file is named" "WG_PRIVATE_KEY_FILE does not point to an existing file"
 if run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" "WG_PEER_BERLIN_PUBKEY=$K_BERLIN" \
-   WG_PEER_BERLIN_ALLOWED_IPS=10.77.0.2/32 WG_PEER_BERLIN_PSK_FILE=/nonexistent/psk; then
+  WG_PEER_BERLIN_ALLOWED_IPS=10.77.0.2/32 WG_PEER_BERLIN_PSK_FILE=/nonexistent/psk; then
   fail "Missing peer PSK file should fail"
 else
   ok "Missing peer PSK file fails correctly"
 fi
 assert_stdout_contains "Missing peer PSK file is named" "WG_PEER_BERLIN_PSK_FILE does not point to an existing file"
 if run_entrypoint WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" "WG_SERVER_PUBKEY=$K_SRVPUB" \
-   WG_SERVER_ENDPOINT=1.2.3.4:51820 WG_PSK_FILE=/nonexistent/psk; then
+  WG_SERVER_ENDPOINT=1.2.3.4:51820 WG_PSK_FILE=/nonexistent/psk; then
   fail "Missing client PSK file should fail"
 else
   ok "Missing client PSK file fails correctly"
@@ -972,7 +996,7 @@ echo ""
 echo "=== Test 55: Misspelled or incomplete peer variables are rejected ==="
 setup_mock_env
 if run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" "WG_PEER_GOOD_PUBKEY=$K_BERLIN" \
-   WG_PEER_GOOD_ALLOWED_IPS=10.77.0.2/32 "WG_PEER_TYPO_PUBKEYS=$K_NUM"; then
+  WG_PEER_GOOD_ALLOWED_IPS=10.77.0.2/32 "WG_PEER_TYPO_PUBKEYS=$K_NUM"; then
   fail "Misspelled peer variable should fail, not be silently dropped"
 else
   ok "Misspelled peer variable fails correctly"
@@ -984,7 +1008,7 @@ else
 fi
 assert_stdout_contains "The orphan peer names its own PUBKEY" "but other WG_PEER_ORPHAN_* variables are present"
 if run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" "WG_PEER_BERLIN_ENDPOINTT=1.2.3.4:51820" \
-   "WG_PEER_BERLIN_PUBKEY=$K_BERLIN" WG_PEER_BERLIN_ALLOWED_IPS=10.77.0.2/32; then
+  "WG_PEER_BERLIN_PUBKEY=$K_BERLIN" WG_PEER_BERLIN_ALLOWED_IPS=10.77.0.2/32; then
   fail "Unknown peer attribute should fail"
 else
   ok "Unknown peer attribute fails correctly"
@@ -1027,7 +1051,7 @@ echo "=== Test 57: Base64 shape of keys ==="
 setup_mock_env
 K_MISPAD="$(printf 'A%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21)=$(printf 'A%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21)="
 if run_entrypoint WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" "WG_SERVER_PUBKEY=$K_MISPAD" \
-   WG_SERVER_ENDPOINT=1.2.3.4:51820; then
+  WG_SERVER_ENDPOINT=1.2.3.4:51820; then
   fail "Key with interior '=' should fail"
 else
   ok "Key with interior '=' fails correctly"
@@ -1273,7 +1297,7 @@ cleanup_mock_env
 echo ""
 echo "=== Test 72: A key and its _FILE together warn ==="
 setup_mock_env
-printf '%s\n' "$K_PRIVFILE" > "$TMPDIR_TEST/priv.key"
+printf '%s\n' "$K_PRIVFILE" >"$TMPDIR_TEST/priv.key"
 run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" "WG_PRIVATE_KEY_FILE=$TMPDIR_TEST/priv.key" || true
 assert_stdout_contains "Ignored key file is called out" "WG_PRIVATE_KEY_FILE is ignored"
 assert_contains "Environment key wins" "PrivateKey = $K_PRIV" "$CONFIG_FILE"
@@ -1282,13 +1306,13 @@ cleanup_mock_env
 echo ""
 echo "=== Test 73: WG_DNS prepares resolv.conf for openresolv ==="
 setup_mock_env
-printf '# Generated by Docker Engine.\nnameserver 127.0.0.11\n' > "$TMPDIR_TEST/resolv.conf"
+printf '# Generated by Docker Engine.\nnameserver 127.0.0.11\n' >"$TMPDIR_TEST/resolv.conf"
 run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" WG_DNS=1.1.1.1 || true
 assert_contains "resolvconf marker written" "# Generated by resolvconf" "$TMPDIR_TEST/resolv.conf"
-assert_contains "Existing nameserver kept"  "nameserver 127.0.0.11"     "$TMPDIR_TEST/resolv.conf"
+assert_contains "Existing nameserver kept" "nameserver 127.0.0.11" "$TMPDIR_TEST/resolv.conf"
 cleanup_mock_env
 setup_mock_env
-printf '# Generated by Docker Engine.\n' > "$TMPDIR_TEST/resolv.conf"
+printf '# Generated by Docker Engine.\n' >"$TMPDIR_TEST/resolv.conf"
 run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" || true
 assert_not_contains "Untouched without WG_DNS" "# Generated by resolvconf" "$TMPDIR_TEST/resolv.conf"
 cleanup_mock_env
@@ -1298,7 +1322,7 @@ echo "=== Test 74: Numbers with a leading zero are rejected ==="
 setup_mock_env
 for bad in WG_PORT=051820 WG_MTU=01500 WG_KEEPALIVE=025; do
   if run_entrypoint WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" "WG_SERVER_PUBKEY=$K_SRVPUB" \
-     WG_SERVER_ENDPOINT=1.2.3.4:51820 "$bad"; then
+    WG_SERVER_ENDPOINT=1.2.3.4:51820 "$bad"; then
     fail "$bad should fail"
   else
     ok "$bad fails correctly"
@@ -1328,7 +1352,7 @@ echo "=== Test 76: Bracketed IPv6 endpoints are validated, not just charset-chec
 setup_mock_env
 for bad in '[::::]:51820' '[gggg::1]:51820' '[1:2:3:4:5:6:7:8:9::]:51820' '[fd00::1::2]:51820'; do
   if run_entrypoint WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" "WG_SERVER_PUBKEY=$K_SRVPUB" \
-     "WG_SERVER_ENDPOINT=$bad"; then
+    "WG_SERVER_ENDPOINT=$bad"; then
     fail "Endpoint $bad should fail"
   else
     ok "Endpoint $bad fails correctly"
@@ -1373,8 +1397,8 @@ echo "=== Test 79: Duplicate AllowedIPs are caught across spellings ==="
 setup_mock_env
 for dup in 'FD00::1/128' 'fd00:0:0:0:0:0:0:1/128'; do
   if run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" \
-     "WG_PEER_A_PUBKEY=$K_BERLIN" WG_PEER_A_ALLOWED_IPS=fd00::1/128 \
-     "WG_PEER_B_PUBKEY=$K_NUM" "WG_PEER_B_ALLOWED_IPS=$dup"; then
+    "WG_PEER_A_PUBKEY=$K_BERLIN" WG_PEER_A_ALLOWED_IPS=fd00::1/128 \
+    "WG_PEER_B_PUBKEY=$K_NUM" "WG_PEER_B_ALLOWED_IPS=$dup"; then
     fail "$dup should collide with fd00::1/128"
   else
     ok "$dup collides with fd00::1/128"
@@ -1391,14 +1415,14 @@ echo "=== Test 80: A peer may not claim the interface's own key or address ==="
 setup_mock_env
 OWN_PUB="$(printf '%s' "$K_PRIV" | "$MOCK_BIN/wg" pubkey)"
 if run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" WG_ADDRESS=10.77.0.1/24 \
-   "WG_PEER_A_PUBKEY=$OWN_PUB" WG_PEER_A_ALLOWED_IPS=10.77.0.2/32; then
+  "WG_PEER_A_PUBKEY=$OWN_PUB" WG_PEER_A_ALLOWED_IPS=10.77.0.2/32; then
   fail "A peer using the server's own key should fail"
 else
   ok "Peer with the server's own key fails correctly"
 fi
 assert_stdout_contains "Own key collision is named" "own public key, not a peer's"
 if run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" WG_ADDRESS=10.77.0.1/24 \
-   "WG_PEER_A_PUBKEY=$K_BERLIN" WG_PEER_A_ALLOWED_IPS=10.77.0.1/32; then
+  "WG_PEER_A_PUBKEY=$K_BERLIN" WG_PEER_A_ALLOWED_IPS=10.77.0.1/32; then
   fail "A peer claiming the server's own address should fail"
 else
   ok "Peer claiming the server address fails correctly"
@@ -1470,7 +1494,7 @@ cleanup_mock_env
 echo ""
 echo "=== Test 85: A PSK read from a file is reported under the _FILE name ==="
 setup_mock_env
-printf '%s\n' "$K_BADCHAR" > "$TMPDIR_TEST/badpsk"
+printf '%s\n' "$K_BADCHAR" >"$TMPDIR_TEST/badpsk"
 run_entrypoint WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" "WG_SERVER_PUBKEY=$K_SRVPUB" \
   WG_SERVER_ENDPOINT=1.2.3.4:51820 "WG_PSK_FILE=$TMPDIR_TEST/badpsk" || true
 assert_stdout_contains "Client PSK file named in the error" "WG_PSK_FILE contains invalid characters"
@@ -1482,7 +1506,7 @@ cleanup_mock_env
 echo ""
 echo "=== Test 86: A peer PSK and its _FILE together warn ==="
 setup_mock_env
-printf '%s\n' "$K_PSKFILE" > "$TMPDIR_TEST/psk"
+printf '%s\n' "$K_PSKFILE" >"$TMPDIR_TEST/psk"
 run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" "WG_PEER_A_PUBKEY=$K_BERLIN" \
   WG_PEER_A_ALLOWED_IPS=10.77.0.2/32 "WG_PEER_A_PSK=$K_PSK" "WG_PEER_A_PSK_FILE=$TMPDIR_TEST/psk" || true
 assert_stdout_contains "Ignored peer PSK file is called out" "WG_PEER_A_PSK_FILE is ignored"
@@ -1519,13 +1543,13 @@ echo ""
 echo "=== Test 90: A second entrypoint leaves a live tunnel's config alone ==="
 setup_mock_env
 mkdir -p "$WG_CONFIG_DIR" "$TMPDIR_TEST/run"
-printf '[Interface]\nPrivateKey = RUNNING-TUNNEL-KEY\n' > "$WG_CONFIG_DIR/wg0.conf"
+printf '[Interface]\nPrivateKey = RUNNING-TUNNEL-KEY\n' >"$WG_CONFIG_DIR/wg0.conf"
 #  Stands in for the container's PID 1: alive, cmdline names the script.
-printf '#!/bin/sh\n/bin/sleep 30\n' > "$TMPDIR_TEST/entrypoint.sh"
+printf '#!/bin/sh\n/bin/sleep 30\n' >"$TMPDIR_TEST/entrypoint.sh"
 chmod +x "$TMPDIR_TEST/entrypoint.sh"
 "$TMPDIR_TEST/entrypoint.sh" &
 OWNER_PID=$!
-printf '%s\n' "$OWNER_PID" > "$TMPDIR_TEST/run/compwire-wg0.pid"
+printf '%s\n' "$OWNER_PID" >"$TMPDIR_TEST/run/compwire-wg0.pid"
 MOCK_IFACE_EXISTS=1
 if run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV"; then
   fail "A second entrypoint against a live tunnel should fail"
@@ -1571,7 +1595,7 @@ echo ""
 echo "=== Test 93: An endpoint host of digits and dots is read as an address ==="
 setup_mock_env
 if run_entrypoint WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" "WG_SERVER_PUBKEY=$K_SRVPUB" \
-   WG_SERVER_ENDPOINT=10.0.0.256:51820; then
+  WG_SERVER_ENDPOINT=10.0.0.256:51820; then
   fail "A malformed endpoint address should be rejected"
 else
   ok "A malformed endpoint address is rejected"
@@ -1596,7 +1620,7 @@ cleanup_mock_env
 echo ""
 echo "=== Test 95: A key read from a file is reported under the _FILE name ==="
 setup_mock_env
-printf '%s\n' "$K_BADCHAR" > "$TMPDIR_TEST/key"
+printf '%s\n' "$K_BADCHAR" >"$TMPDIR_TEST/key"
 run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY_FILE=$TMPDIR_TEST/key" || true
 assert_stdout_contains "A bad key from a file names the _FILE variable" "WG_PRIVATE_KEY_FILE contains invalid characters"
 cleanup_mock_env
@@ -1635,13 +1659,13 @@ echo "=== Test 98: The monitor counts only handshakes inside its window ==="
 setup_mock_env
 NOW="$(date +%s)"
 run_entrypoint_lingering WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" "WG_SERVER_PUBKEY=$K_SRVPUB" \
-  WG_SERVER_ENDPOINT=1.2.3.4:51820 "MOCK_HANDSHAKE=$(( NOW - 100 ))" || true
+  WG_SERVER_ENDPOINT=1.2.3.4:51820 "MOCK_HANDSHAKE=$((NOW - 100))" || true
 assert_stdout_contains "A handshake inside the window counts as connected" "Peer status: 1/1"
 run_entrypoint_lingering WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" "WG_SERVER_PUBKEY=$K_SRVPUB" \
-  WG_SERVER_ENDPOINT=1.2.3.4:51820 "MOCK_HANDSHAKE=$(( NOW - 400 ))" || true
+  WG_SERVER_ENDPOINT=1.2.3.4:51820 "MOCK_HANDSHAKE=$((NOW - 400))" || true
 assert_stdout_contains "A stale handshake counts as disconnected" "Peer status: 0/1"
 run_entrypoint_lingering WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" "WG_SERVER_PUBKEY=$K_SRVPUB" \
-  WG_SERVER_ENDPOINT=1.2.3.4:51820 WG_KEEPALIVE=300 "MOCK_HANDSHAKE=$(( NOW - 400 ))" || true
+  WG_SERVER_ENDPOINT=1.2.3.4:51820 WG_KEEPALIVE=300 "MOCK_HANDSHAKE=$((NOW - 400))" || true
 assert_stdout_contains "A long keepalive stretches the window" "Peer status: 1/1"
 cleanup_mock_env
 
@@ -1652,18 +1676,18 @@ NOW="$(date +%s)"
 run_entrypoint_lingering WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" \
   "WG_PEER_A_PUBKEY=$K_BERLIN" WG_PEER_A_ALLOWED_IPS=10.77.0.2/32 \
   "MOCK_HANDSHAKE=$NOW" \
-  "MOCK_HANDSHAKE_AFTER=$(( NOW - 400 ))" "MOCK_FLAG=$TMPDIR_TEST/flag1" || true
+  "MOCK_HANDSHAKE_AFTER=$((NOW - 400))" "MOCK_FLAG=$TMPDIR_TEST/flag1" || true
 assert_stdout_contains "Losing the last handshake is reported" "All peers disconnected"
 run_entrypoint_lingering WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" \
   "WG_PEER_A_PUBKEY=$K_BERLIN" WG_PEER_A_ALLOWED_IPS=10.77.0.2/32 \
-  "MOCK_HANDSHAKE=$(( NOW - 400 ))" \
+  "MOCK_HANDSHAKE=$((NOW - 400))" \
   "MOCK_HANDSHAKE_AFTER=$NOW" "MOCK_FLAG=$TMPDIR_TEST/flag2" || true
 assert_stdout_contains "Regaining a handshake is reported" "All peers connected (1/1)"
 run_entrypoint_lingering WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" \
   "WG_PEER_A_PUBKEY=$K_BERLIN" WG_PEER_A_ALLOWED_IPS=10.77.0.2/32 \
   "WG_PEER_B_PUBKEY=$K_NUM" WG_PEER_B_ALLOWED_IPS=10.77.0.3/32 \
   "MOCK_HANDSHAKE=$NOW" "MOCK_HANDSHAKE2=$NOW" \
-  "MOCK_HANDSHAKE_AFTER=$(( NOW - 400 ))" "MOCK_FLAG=$TMPDIR_TEST/flag3" || true
+  "MOCK_HANDSHAKE_AFTER=$((NOW - 400))" "MOCK_FLAG=$TMPDIR_TEST/flag3" || true
 assert_stdout_contains "One peer of two dropping out is reported" "Partial connectivity (1/2"
 run_entrypoint_lingering WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" "WG_SERVER_PUBKEY=$K_SRVPUB" \
   WG_SERVER_ENDPOINT=1.2.3.4:51820 "MOCK_HANDSHAKE=$NOW" \
@@ -1683,11 +1707,12 @@ setup_mock_env
 patch_entrypoint '/bin/sleep 5'
 RUNFILE_TEST="$TMPDIR_TEST/run/compwire-wg0.pid"
 env -i PATH="$PATH" MOCK_IFACE_EXISTS=0 MOCK_SLEEP_REAL=1 \
-  WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" sh "$PATCHED" > "$TMPDIR_TEST/stdout.txt" 2>&1 &
+  WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" sh "$PATCHED" >"$TMPDIR_TEST/stdout.txt" 2>&1 &
 SIG_PID=$!
 _wait=0
 while [ "$_wait" -lt 100 ] && ! grep -q "is up (port" "$TMPDIR_TEST/stdout.txt" 2>/dev/null; do
-  /bin/sleep 0.05; _wait=$(( _wait + 1 ))
+  /bin/sleep 0.05
+  _wait=$((_wait + 1))
 done
 if [ -f "$RUNFILE_TEST" ] && [ "$(cat "$RUNFILE_TEST")" = "$SIG_PID" ]; then
   ok "A running tunnel leaves a runfile naming its own process"
@@ -1695,7 +1720,8 @@ else
   fail "The runfile is missing or names the wrong process"
 fi
 kill -TERM "$SIG_PID" 2>/dev/null || true
-SIG_RC=0; wait "$SIG_PID" || SIG_RC=$?
+SIG_RC=0
+wait "$SIG_PID" || SIG_RC=$?
 if [ "$SIG_RC" -eq 143 ]; then
   ok "SIGTERM exits 143"
 else
@@ -1720,12 +1746,12 @@ setup_mock_env
 mkdir -p "$TMPDIR_TEST/run"
 EXPECT_PUB="$(printf '%s' "$K_PRIV" | "$MOCK_BIN/wg" pubkey)"
 MOCK_IFACE_EXISTS=1
-printf 'notapid\n' > "$TMPDIR_TEST/run/compwire-wg0.pid"
+printf 'notapid\n' >"$TMPDIR_TEST/run/compwire-wg0.pid"
 run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" "MOCK_IFACE_PUBKEY=$EXPECT_PUB" || true
 assert_stdout_contains "A garbage runfile is ignored" "leftover from an earlier run"
 /bin/sleep 30 &
 FOREIGN_PID=$!
-printf '%s\n' "$FOREIGN_PID" > "$TMPDIR_TEST/run/compwire-wg0.pid"
+printf '%s\n' "$FOREIGN_PID" >"$TMPDIR_TEST/run/compwire-wg0.pid"
 run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" "MOCK_IFACE_PUBKEY=$EXPECT_PUB" || true
 assert_stdout_contains "A reused PID is ignored" "leftover from an earlier run"
 kill "$FOREIGN_PID" 2>/dev/null || true
@@ -1769,7 +1795,7 @@ echo ""
 echo "=== Test 105: Range checks reject the first value past the limit ==="
 setup_mock_env
 for _bad in WG_MTU=1279 WG_MTU=9001 WG_IFACE=abcdefghijklmnop WG_ADDRESS=10.0.0./24 \
-            WG_ADDRESS=::1:2:3:4:5:6:7:8/64 WG_TABLE=4294967296; do
+  WG_ADDRESS=::1:2:3:4:5:6:7:8/64 WG_TABLE=4294967296; do
   if run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" "$_bad"; then
     fail "$_bad should be rejected"
   else
@@ -1778,7 +1804,7 @@ for _bad in WG_MTU=1279 WG_MTU=9001 WG_IFACE=abcdefghijklmnop WG_ADDRESS=10.0.0.
 done
 for _bad in WG_KEEPALIVE=65536 WG_SERVER_ENDPOINT=1.2.3.4:65536; do
   if run_entrypoint WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" "WG_SERVER_PUBKEY=$K_SRVPUB" \
-     WG_SERVER_ENDPOINT=1.2.3.4:51820 "$_bad"; then
+    WG_SERVER_ENDPOINT=1.2.3.4:51820 "$_bad"; then
     fail "$_bad should be rejected"
   else
     ok "$_bad is rejected"
@@ -1823,7 +1849,7 @@ assert_stdout_contains "The leftover is announced" "leftover from an earlier run
 if [ "$(head -n 1 "$WGQ_LOG" 2>/dev/null)" = "down wg0" ]; then
   ok "wg-quick down runs before anything else"
 else
-  fail "The reclaim did not start with wg-quick down (log: $(tr '\n' '/' < "$WGQ_LOG" 2>/dev/null))"
+  fail "The reclaim did not start with wg-quick down (log: $(tr '\n' '/' <"$WGQ_LOG" 2>/dev/null))"
 fi
 assert_stdout_contains "The device itself is removed too" "MOCK ip link del wg0"
 cleanup_mock_env
@@ -1856,7 +1882,7 @@ else
 fi
 #  The clock is pinned: the 184s case has one second of slack against the real one.
 PIN_NOW="$(date +%s)"
-cat > "$MOCK_BIN/date" <<EOF
+cat >"$MOCK_BIN/date" <<EOF
 #!/bin/sh
 [ "\$1" = "+%s" ] && { echo "$PIN_NOW"; exit 0; }
 exec /bin/date "\$@"
@@ -1864,11 +1890,11 @@ EOF
 chmod +x "$MOCK_BIN/date"
 run_entrypoint_lingering WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" \
   "WG_PEER_A_PUBKEY=$K_BERLIN" WG_PEER_A_ALLOWED_IPS=10.77.0.2/32 \
-  "MOCK_HANDSHAKE=$(( PIN_NOW - 184 ))" || true
+  "MOCK_HANDSHAKE=$((PIN_NOW - 184))" || true
 assert_stdout_contains "A handshake just inside the window counts" "Peer status: 1/1"
 run_entrypoint_lingering WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" \
   "WG_PEER_A_PUBKEY=$K_BERLIN" WG_PEER_A_ALLOWED_IPS=10.77.0.2/32 \
-  "MOCK_HANDSHAKE=$(( PIN_NOW - 186 ))" || true
+  "MOCK_HANDSHAKE=$((PIN_NOW - 186))" || true
 assert_stdout_contains "A handshake just outside it does not" "Peer status: 0/1"
 cleanup_mock_env
 
@@ -1877,7 +1903,7 @@ echo "=== Test 112: A keepalive over 60s widens the window, 60 itself does not =
 setup_mock_env
 #  At ka=61 the boundary is one second wide, too narrow for the real clock.
 FIXED_NOW="$(date +%s)"
-cat > "$MOCK_BIN/date" <<EOF
+cat >"$MOCK_BIN/date" <<EOF
 #!/bin/sh
 [ "\$1" = "+%s" ] && { echo "$FIXED_NOW"; exit 0; }
 exec /bin/date "\$@"
@@ -1885,19 +1911,19 @@ EOF
 chmod +x "$MOCK_BIN/date"
 run_entrypoint_lingering WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" \
   "WG_SERVER_PUBKEY=$K_SRVPUB" WG_SERVER_ENDPOINT=1.2.3.4:51820 WG_KEEPALIVE=60 \
-  "MOCK_HANDSHAKE=$(( FIXED_NOW - 186 ))" || true
+  "MOCK_HANDSHAKE=$((FIXED_NOW - 186))" || true
 assert_stdout_contains "60 keeps the 185s window" "Peer status: 0/1"
 run_entrypoint_lingering WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" \
   "WG_SERVER_PUBKEY=$K_SRVPUB" WG_SERVER_ENDPOINT=1.2.3.4:51820 WG_KEEPALIVE=61 \
-  "MOCK_HANDSHAKE=$(( FIXED_NOW - 186 ))" || true
+  "MOCK_HANDSHAKE=$((FIXED_NOW - 186))" || true
 assert_stdout_contains "61 widens it to ka + 125" "Peer status: 1/1"
 run_entrypoint_lingering WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" \
   "WG_SERVER_PUBKEY=$K_SRVPUB" WG_SERVER_ENDPOINT=1.2.3.4:51820 \
-  "MOCK_HANDSHAKE=$(( FIXED_NOW - 185 ))" || true
+  "MOCK_HANDSHAKE=$((FIXED_NOW - 185))" || true
 assert_stdout_contains "185s is still connected" "Peer status: 1/1"
 run_entrypoint_lingering WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" \
   "WG_SERVER_PUBKEY=$K_SRVPUB" WG_SERVER_ENDPOINT=1.2.3.4:51820 \
-  "MOCK_HANDSHAKE=$(( FIXED_NOW - 186 ))" || true
+  "MOCK_HANDSHAKE=$((FIXED_NOW - 186))" || true
 assert_stdout_contains "186s is not" "Peer status: 0/1"
 rm -f "$MOCK_BIN/date"
 cleanup_mock_env
@@ -1907,11 +1933,11 @@ echo "=== Test 113: A peer keepalive widens the server's window too ==="
 setup_mock_env
 run_entrypoint_lingering WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" \
   "WG_PEER_A_PUBKEY=$K_BERLIN" WG_PEER_A_ALLOWED_IPS=10.77.0.2/32 \
-  "MOCK_HANDSHAKE=$(( $(date +%s) - 300 ))" || true
+  "MOCK_HANDSHAKE=$(($(date +%s) - 300))" || true
 assert_stdout_contains "Without one, 300s is stale" "Peer status: 0/1"
 run_entrypoint_lingering WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" \
   "WG_PEER_A_PUBKEY=$K_BERLIN" WG_PEER_A_ALLOWED_IPS=10.77.0.2/32 WG_PEER_A_KEEPALIVE=300 \
-  "MOCK_HANDSHAKE=$(( $(date +%s) - 300 ))" || true
+  "MOCK_HANDSHAKE=$(($(date +%s) - 300))" || true
 assert_stdout_contains "With WG_PEER_A_KEEPALIVE=300 it is current" "Peer status: 1/1"
 cleanup_mock_env
 
@@ -1965,8 +1991,8 @@ for _p in 1 65535; do
   fi
 done
 run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" WG_PORT=51821 || true
-assert_contains        "The port reaches the config" "ListenPort = 51821" "$CONFIG_FILE"
-assert_stdout_contains "The port reaches the log"    "is up (port 51821)"
+assert_contains "The port reaches the config" "ListenPort = 51821" "$CONFIG_FILE"
+assert_stdout_contains "The port reaches the log" "is up (port 51821)"
 cleanup_mock_env
 
 echo ""
@@ -1984,26 +2010,26 @@ cleanup_mock_env
 echo ""
 echo "=== Test 119: A client PSK and its _FILE together warn, and the inline one wins ==="
 setup_mock_env
-printf '%s\n' "$K_CLPSKFILE" > "$TMPDIR_TEST/clpsk"
+printf '%s\n' "$K_CLPSKFILE" >"$TMPDIR_TEST/clpsk"
 run_entrypoint WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" "WG_SERVER_PUBKEY=$K_SRVPUB" \
   WG_SERVER_ENDPOINT=1.2.3.4:51820 "WG_PSK=$K_CLPSK" "WG_PSK_FILE=$TMPDIR_TEST/clpsk" || true
 assert_stdout_contains "The ignored client PSK file is called out" "WG_PSK_FILE is ignored"
-assert_contains     "The inline client PSK wins" "PresharedKey        = $K_CLPSK" "$CONFIG_FILE"
-assert_not_contains "The file PSK is not used"   "$K_CLPSKFILE" "$CONFIG_FILE"
+assert_contains "The inline client PSK wins" "PresharedKey        = $K_CLPSK" "$CONFIG_FILE"
+assert_not_contains "The file PSK is not used" "$K_CLPSKFILE" "$CONFIG_FILE"
 cleanup_mock_env
 
 echo ""
 echo "=== Test 120: A resolv.conf that cannot take the marker fails the start ==="
 setup_mock_env
 patch_entrypoint
-: > "$TMPDIR_TEST/resolv.conf"
+: >"$TMPDIR_TEST/resolv.conf"
 if [ "$(id -u)" = "0" ]; then
   echo "  [SKIP] running as root, the mode bits do not apply"
 else
   chmod 444 "$TMPDIR_TEST/resolv.conf"
   if run_patched env -i PATH="$PATH" MOCK_IFACE_EXISTS=0 \
     WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" WG_DNS=1.1.1.1 \
-    sh "$PATCHED" > "$TMPDIR_TEST/stdout.txt" 2>&1; then
+    sh "$PATCHED" >"$TMPDIR_TEST/stdout.txt" 2>&1; then
     fail "An unwritable resolv.conf should fail the start"
   else
     ok "An unwritable resolv.conf fails the start"
@@ -2085,8 +2111,9 @@ echo ""
 echo "=== Test 126: Two peers cannot claim one network, however it is spelled ==="
 setup_mock_env
 for _pair in '192.168.5.1/24 192.168.5.2/24' 'fd00::1/64 fd00::2/64' '10.0.0.0/24 10.0.0.0/24' \
-             '172.16.5.130/25 172.16.5.129/25' '2001:db8:abcd:12::1/60 2001:db8:abcd:1f::9/60'; do
-  _a="${_pair% *}"; _b="${_pair#* }"
+  '172.16.5.130/25 172.16.5.129/25' '2001:db8:abcd:12::1/60 2001:db8:abcd:1f::9/60'; do
+  _a="${_pair% *}"
+  _b="${_pair#* }"
   if run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" \
     "WG_PEER_A_PUBKEY=$K_BERLIN" "WG_PEER_A_ALLOWED_IPS=$_a" \
     "WG_PEER_B_PUBKEY=$K_NUM" "WG_PEER_B_ALLOWED_IPS=$_b"; then
@@ -2190,7 +2217,7 @@ setup_mock_env
 if [ "$(id -u)" = "0" ]; then
   echo "  [SKIP] running as root, the mode bits do not apply"
 else
-  printf '%s\n' "$K_PRIVFILE" > "$TMPDIR_TEST/noread"
+  printf '%s\n' "$K_PRIVFILE" >"$TMPDIR_TEST/noread"
   chmod 000 "$TMPDIR_TEST/noread"
   if run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY_FILE=$TMPDIR_TEST/noread"; then
     fail "An unreadable key file should fail the start"
@@ -2212,11 +2239,12 @@ CFG_EARLY="$WG_CONFIG_DIR/wg0.conf.new"
 env -i PATH="$PATH" MOCK_IFACE_EXISTS=0 MOCK_SORT_DELAY=1 MOCK_IP_DELAY=3 \
   WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" \
   "WG_PEER_A_PUBKEY=$K_BERLIN" WG_PEER_A_ALLOWED_IPS=10.77.0.2/32 \
-  sh "$PATCHED" > "$TMPDIR_TEST/stdout.txt" 2>&1 &
+  sh "$PATCHED" >"$TMPDIR_TEST/stdout.txt" 2>&1 &
 EARLY_PID=$!
 _wait=0
 while [ "$_wait" -lt 100 ] && ! grep -q "Role: server" "$TMPDIR_TEST/stdout.txt" 2>/dev/null; do
-  /bin/sleep 0.05; _wait=$(( _wait + 1 ))
+  /bin/sleep 0.05
+  _wait=$((_wait + 1))
 done
 /bin/sleep 0.4
 if [ -e "$CFG_EARLY" ] || [ -e "$WG_CONFIG_DIR/wg0.conf" ]; then
@@ -2225,14 +2253,18 @@ else
   ok "Nothing holding the key is on disk while validation is still running"
 fi
 _wait=0
-while [ "$_wait" -lt 100 ] && [ ! -s "$CFG_EARLY" ]; do /bin/sleep 0.05; _wait=$(( _wait + 1 )); done
+while [ "$_wait" -lt 100 ] && [ ! -s "$CFG_EARLY" ]; do
+  /bin/sleep 0.05
+  _wait=$((_wait + 1))
+done
 if grep -qF "PrivateKey = $K_PRIV" "$CFG_EARLY" 2>/dev/null; then
   ok "The key is on disk once every check has passed"
 else
   fail "The staged config was not written after validation"
 fi
 kill -TERM "$EARLY_PID" 2>/dev/null || true
-EARLY_RC=0; wait "$EARLY_PID" || EARLY_RC=$?
+EARLY_RC=0
+wait "$EARLY_PID" || EARLY_RC=$?
 if [ "$EARLY_RC" -eq 143 ]; then
   ok "The signal is handled rather than defaulted"
 else
@@ -2254,7 +2286,7 @@ for _args in 'genkey extra' 'genpsk extra'; do
   # shellcheck disable=SC2086
   if run_patched env -i PATH="$PATH" WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" \
     "WG_SERVER_PUBKEY=$K_SRVPUB" WG_SERVER_ENDPOINT=1.2.3.4:51820 \
-    sh "$PATCHED" $_args > "$TMPDIR_TEST/stdout.txt" 2>&1; then
+    sh "$PATCHED" $_args >"$TMPDIR_TEST/stdout.txt" 2>&1; then
     fail "'$_args' should be rejected"
   else
     ok "'$_args' is rejected"
@@ -2270,8 +2302,10 @@ DOCKERFILE="$(cd "$(dirname "$0")/.." && pwd)/Dockerfile"
 #  Lifted out of the Dockerfile and run against the same mocks.
 # shellcheck disable=SC1003  # tr's own escape for a backslash, not the shell's
 HC="$(awk '/^HEALTHCHECK/,/[^\\]$/' "$DOCKERFILE" | tr -d '\\' | tr '\n' ' ' | sed 's/^.*[[:space:]]CMD //')"
-hc_says() {  # hc_says <expected: healthy|unhealthy> <label> <env...>
-  _want="$1"; _lbl="$2"; shift 2
+hc_says() { # hc_says <expected: healthy|unhealthy> <label> <env...>
+  _want="$1"
+  _lbl="$2"
+  shift 2
   #  Ahead of "$@": env takes the last assignment, so a case can override it.
   if env -i PATH="$PATH" WG_IFACE=wg0 "MOCK_IFACE_PUBKEY=$K_SRVPUB" "$@" sh -c "$HC" >/dev/null 2>&1; then
     _got=healthy
@@ -2285,25 +2319,25 @@ if [ -z "$HC" ]; then
 else
   #  The assertions sit on the exact second the window ends.
   NOW=1767225600
-  cat > "$MOCK_BIN/date" <<EOF
+  cat >"$MOCK_BIN/date" <<EOF
 #!/bin/sh
 [ "\$1" = "+%s" ] && { echo $NOW; exit 0; }
 exec /bin/date "\$@"
 EOF
   chmod +x "$MOCK_BIN/date"
-  hc_says healthy   "A server is healthy while the interface is there" WG_ROLE=server
-  hc_says unhealthy "A server without an interface is unhealthy"       WG_ROLE=server MOCK_WGSHOW_FAIL=1
+  hc_says healthy "A server is healthy while the interface is there" WG_ROLE=server
+  hc_says unhealthy "A server without an interface is unhealthy" WG_ROLE=server MOCK_WGSHOW_FAIL=1
   hc_says unhealthy "A server whose interface carries no key is unhealthy" WG_ROLE=server "MOCK_IFACE_PUBKEY=(none)"
   hc_says unhealthy "A client whose interface carries no key is unhealthy" WG_ROLE=client "MOCK_IFACE_PUBKEY=(none)" "MOCK_HANDSHAKE=$NOW"
-  hc_says healthy   "A fresh handshake is healthy"        WG_ROLE=client "MOCK_HANDSHAKE=$NOW"
-  hc_says healthy   "184s is inside the default window"   WG_ROLE=client "MOCK_HANDSHAKE=$(( NOW - 184 ))"
-  hc_says healthy   "185s is the last second inside it"   WG_ROLE=client "MOCK_HANDSHAKE=$(( NOW - 185 ))"
-  hc_says unhealthy "186s is outside it"                  WG_ROLE=client "MOCK_HANDSHAKE=$(( NOW - 186 ))"
+  hc_says healthy "A fresh handshake is healthy" WG_ROLE=client "MOCK_HANDSHAKE=$NOW"
+  hc_says healthy "184s is inside the default window" WG_ROLE=client "MOCK_HANDSHAKE=$((NOW - 184))"
+  hc_says healthy "185s is the last second inside it" WG_ROLE=client "MOCK_HANDSHAKE=$((NOW - 185))"
+  hc_says unhealthy "186s is outside it" WG_ROLE=client "MOCK_HANDSHAKE=$((NOW - 186))"
   hc_says unhealthy "A peer that never handshook is unhealthy" WG_ROLE=client MOCK_HANDSHAKE=0
-  hc_says healthy   "A long keepalive widens the window"  WG_ROLE=client WG_KEEPALIVE=300 "MOCK_HANDSHAKE=$(( NOW - 400 ))"
-  hc_says unhealthy "It widens it by exactly ka + 125"    WG_ROLE=client WG_KEEPALIVE=300 "MOCK_HANDSHAKE=$(( NOW - 426 ))"
-  hc_says unhealthy "A leading-zero keepalive falls back to 185s" WG_ROLE=client WG_KEEPALIVE=0300 "MOCK_HANDSHAKE=$(( NOW - 300 ))"
-  printf '#!/bin/sh\nexit 1\n' > "$MOCK_BIN/date"
+  hc_says healthy "A long keepalive widens the window" WG_ROLE=client WG_KEEPALIVE=300 "MOCK_HANDSHAKE=$((NOW - 400))"
+  hc_says unhealthy "It widens it by exactly ka + 125" WG_ROLE=client WG_KEEPALIVE=300 "MOCK_HANDSHAKE=$((NOW - 426))"
+  hc_says unhealthy "A leading-zero keepalive falls back to 185s" WG_ROLE=client WG_KEEPALIVE=0300 "MOCK_HANDSHAKE=$((NOW - 300))"
+  printf '#!/bin/sh\nexit 1\n' >"$MOCK_BIN/date"
   chmod +x "$MOCK_BIN/date"
   hc_says unhealthy "A clock that fails does not report healthy" WG_ROLE=client "MOCK_HANDSHAKE=$NOW"
   rm -f "$MOCK_BIN/date"
@@ -2436,7 +2470,7 @@ cleanup_mock_env
 echo ""
 echo "=== Test 143: A key that came from a file is blamed on the file variable ==="
 setup_mock_env
-printf '%s\n' "$K_PRIVFILE" > "$TMPDIR_TEST/privkey.txt"
+printf '%s\n' "$K_PRIVFILE" >"$TMPDIR_TEST/privkey.txt"
 if run_entrypoint WG_ROLE=client "WG_PRIVATE_KEY_FILE=$TMPDIR_TEST/privkey.txt" \
   "WG_SERVER_PUBKEY=$K_SRVPUB" WG_SERVER_ENDPOINT=1.2.3.4:51820 MOCK_PUBKEY_FAIL=1; then
   fail "A key wg rejects should fail the start"
@@ -2450,11 +2484,11 @@ echo ""
 echo "=== Test 144: A second entrypoint is refused before either has an interface ==="
 setup_mock_env
 mkdir -p "$TMPDIR_TEST/run"
-printf '#!/bin/sh\n/bin/sleep 30\n' > "$TMPDIR_TEST/entrypoint.sh"
+printf '#!/bin/sh\n/bin/sleep 30\n' >"$TMPDIR_TEST/entrypoint.sh"
 chmod +x "$TMPDIR_TEST/entrypoint.sh"
 "$TMPDIR_TEST/entrypoint.sh" &
 CLAIM_PID=$!
-printf '%s\n' "$CLAIM_PID" > "$TMPDIR_TEST/run/compwire-wg0.pid"
+printf '%s\n' "$CLAIM_PID" >"$TMPDIR_TEST/run/compwire-wg0.pid"
 if run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV"; then
   fail "A live claim should refuse the second entrypoint even with no interface up"
 else
@@ -2468,7 +2502,7 @@ else
 fi
 kill "$CLAIM_PID" 2>/dev/null || true
 wait "$CLAIM_PID" 2>/dev/null || true
-printf '%s\n' "$CLAIM_PID" > "$TMPDIR_TEST/run/compwire-wg0.pid"
+printf '%s\n' "$CLAIM_PID" >"$TMPDIR_TEST/run/compwire-wg0.pid"
 if run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV"; then
   ok "A stale claim is taken over"
 else
@@ -2482,12 +2516,13 @@ setup_mock_env
 #  and ignored on entry cannot be trapped.
 patch_entrypoint '/bin/sleep 5'
 RUNFILE_TEST="$TMPDIR_TEST/run/compwire-wg0.pid"
-: > "$TMPDIR_TEST/stdout.txt"
+: >"$TMPDIR_TEST/stdout.txt"
 (
   #  The bring-up line, not the runfile: the claim is taken in the prologue.
   _w=0
   while [ "$_w" -lt 600 ] && ! grep -q "is up (port" "$TMPDIR_TEST/stdout.txt" 2>/dev/null; do
-    /bin/sleep 0.05; _w=$(( _w + 1 ))
+    /bin/sleep 0.05
+    _w=$((_w + 1))
   done
   [ -s "$RUNFILE_TEST" ] && kill -INT "$(cat "$RUNFILE_TEST")" 2>/dev/null
 ) &
@@ -2495,7 +2530,7 @@ INT_HELPER=$!
 INT_RC=0
 run_patched env -i PATH="$PATH" MOCK_IFACE_EXISTS=0 MOCK_SLEEP_REAL=1 \
   WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" \
-  sh "$PATCHED" > "$TMPDIR_TEST/stdout.txt" 2>&1 || INT_RC=$?
+  sh "$PATCHED" >"$TMPDIR_TEST/stdout.txt" 2>&1 || INT_RC=$?
 wait "$INT_HELPER" 2>/dev/null || true
 if [ "$INT_RC" -eq 130 ]; then
   ok "SIGINT exits 130"
@@ -2592,7 +2627,7 @@ setup_mock_env
 CONFIG_FILE="$WG_CONFIG_DIR/wg0.conf"
 patch_entrypoint '/bin/sleep 0.2'
 run_patched env -i PATH="$PATH" MOCK_IFACE_EXISTS=0 MOCK_WGQUICK_DOWNFAIL=1 \
-  WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" sh "$PATCHED" > "$TMPDIR_TEST/stdout.txt" 2>&1 || true
+  WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" sh "$PATCHED" >"$TMPDIR_TEST/stdout.txt" 2>&1 || true
 assert_stdout_contains "The failure is reported" "wg-quick down wg0 failed"
 assert_stdout_contains "wg-quick's own reason is replayed" "MOCK wg-quick: PostDown hook failed"
 cleanup_mock_env
@@ -2604,12 +2639,15 @@ patch_entrypoint '/bin/sleep 5'
 env -i PATH="$PATH" MOCK_IFACE_EXISTS=0 MOCK_SLEEP_REAL=1 "MOCK_WG_LOG=$TMPDIR_TEST/wg.log" \
   WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" \
   "WG_PEER_A_PUBKEY=$K_BERLIN" WG_PEER_A_ALLOWED_IPS=10.77.0.2/32 \
-  sh "$PATCHED" > "$TMPDIR_TEST/stdout.txt" 2>&1 &
+  sh "$PATCHED" >"$TMPDIR_TEST/stdout.txt" 2>&1 &
 MON_PID=$!
 /bin/sleep 0.6
 kill -TERM "$MON_PID" 2>/dev/null || true
 _w=0
-while [ "$_w" -lt 60 ] && kill -0 "$MON_PID" 2>/dev/null; do /bin/sleep 0.1; _w=$(( _w + 1 )); done
+while [ "$_w" -lt 60 ] && kill -0 "$MON_PID" 2>/dev/null; do
+  /bin/sleep 0.1
+  _w=$((_w + 1))
+done
 if kill -0 "$MON_PID" 2>/dev/null; then
   kill -9 "$MON_PID" 2>/dev/null || true
   fail "The teardown did not finish within 6s"
@@ -2617,9 +2655,9 @@ else
   ok "The teardown finishes"
 fi
 wait "$MON_PID" 2>/dev/null || true
-_before="$(wc -l < "$TMPDIR_TEST/wg.log" 2>/dev/null || echo 0)"
+_before="$(wc -l <"$TMPDIR_TEST/wg.log" 2>/dev/null || echo 0)"
 /bin/sleep 0.5
-_after="$(wc -l < "$TMPDIR_TEST/wg.log" 2>/dev/null || echo 0)"
+_after="$(wc -l <"$TMPDIR_TEST/wg.log" 2>/dev/null || echo 0)"
 if [ "$_before" = "$_after" ]; then
   ok "Nothing polls wg after the teardown"
 else
@@ -2629,11 +2667,11 @@ cleanup_mock_env
 
 echo "=== Test 154: A key file is read past the whitespace around it ==="
 setup_mock_env
-printf '%s\r\n' "$K_PRIVFILE" > "$TMPDIR_TEST/crlf.key"
+printf '%s\r\n' "$K_PRIVFILE" >"$TMPDIR_TEST/crlf.key"
 run_entrypoint WG_ROLE=client "WG_PRIVATE_KEY_FILE=$TMPDIR_TEST/crlf.key" \
   "WG_SERVER_PUBKEY=$K_SRVPUB" WG_SERVER_ENDPOINT=1.2.3.4:51820 || true
 assert_contains "A CRLF key file still yields the key" "PrivateKey = $K_PRIVFILE" "$CONFIG_FILE"
-printf '  %s  \n' "$K_PRIVFILE" > "$TMPDIR_TEST/padded.key"
+printf '  %s  \n' "$K_PRIVFILE" >"$TMPDIR_TEST/padded.key"
 run_entrypoint WG_ROLE=client "WG_PRIVATE_KEY_FILE=$TMPDIR_TEST/padded.key" \
   "WG_SERVER_PUBKEY=$K_SRVPUB" WG_SERVER_ENDPOINT=1.2.3.4:51820 || true
 assert_contains "A padded key file still yields the key" "PrivateKey = $K_PRIVFILE" "$CONFIG_FILE"
@@ -2644,7 +2682,7 @@ echo "=== Test 155: Diagnostics go where a supervisor looks for them ==="
 setup_mock_env
 patch_entrypoint
 run_patched env -i PATH="$PATH" MOCK_IFACE_EXISTS=0 WG_ROLE=server sh "$PATCHED" \
-  > "$TMPDIR_TEST/out.txt" 2> "$TMPDIR_TEST/err.txt" || DIE_RC=$?
+  >"$TMPDIR_TEST/out.txt" 2>"$TMPDIR_TEST/err.txt" || DIE_RC=$?
 if [ "${DIE_RC:-0}" -eq 1 ]; then
   ok "A rejected configuration exits 1"
 else
@@ -2658,7 +2696,7 @@ fi
 unset DIE_RC
 patch_entrypoint
 env -i PATH="$PATH" MOCK_IFACE_EXISTS=0 WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" sh "$PATCHED" \
-  > "$TMPDIR_TEST/out.txt" 2> "$TMPDIR_TEST/err.txt" || true
+  >"$TMPDIR_TEST/out.txt" 2>"$TMPDIR_TEST/err.txt" || true
 if grep -q "WARNING:" "$TMPDIR_TEST/err.txt" && ! grep -q "WARNING:" "$TMPDIR_TEST/out.txt"; then
   ok "The warning goes to stderr"
 else
@@ -2675,7 +2713,7 @@ echo ""
 echo "=== Test 156: A symlink in the config directory does not get the key ==="
 setup_mock_env
 mkdir -p "$WG_CONFIG_DIR"
-printf 'not the config\n' > "$TMPDIR_TEST/bystander"
+printf 'not the config\n' >"$TMPDIR_TEST/bystander"
 chmod 644 "$TMPDIR_TEST/bystander"
 ln -s "$TMPDIR_TEST/bystander" "$WG_CONFIG_DIR/wg0.conf"
 run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" || true
@@ -2740,7 +2778,7 @@ if grep -qE '^\[[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]+Z\] Interface wg0 is up' "$TMP
 else
   ok "A newline in a value cannot start a log line"
 fi
-printf 'WG_IFACE=wg0\033[2K[2026-01-01T00:00:00Z] fake\n' > "$TMPDIR_TEST/esc.env"
+printf 'WG_IFACE=wg0\033[2K[2026-01-01T00:00:00Z] fake\n' >"$TMPDIR_TEST/esc.env"
 run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" "$(cat "$TMPDIR_TEST/esc.env")" || true
 if grep -q "$(printf '\033')" "$TMPDIR_TEST/stdout.txt"; then
   fail "An escape sequence reached the log"
@@ -2839,14 +2877,14 @@ echo "=== Test 167: A claim that cannot be taken is not silent ==="
 setup_mock_env
 patch_entrypoint
 mkdir -p "$TMPDIR_TEST/run"
-printf 'notapid\n' > "$TMPDIR_TEST/run/compwire-wg0.pid"
+printf 'notapid\n' >"$TMPDIR_TEST/run/compwire-wg0.pid"
 if [ "$(id -u)" = "0" ]; then
   echo "  [SKIP] running as root, the mode bits do not apply"
 else
   chmod 500 "$TMPDIR_TEST/run"
   run_patched env -i PATH="$PATH" MOCK_IFACE_EXISTS=0 \
     WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" \
-    sh "$PATCHED" > "$TMPDIR_TEST/stdout.txt" 2>&1 || true
+    sh "$PATCHED" >"$TMPDIR_TEST/stdout.txt" 2>&1 || true
   assert_stdout_contains "An unclaimable runfile is reported" "Could not claim"
   chmod 700 "$TMPDIR_TEST/run"
 fi
@@ -2919,7 +2957,7 @@ setup_mock_env
 if [ "$(id -u)" = "0" ]; then
   echo "  [SKIP] running as root, the mode bits do not apply"
 else
-  printf '%s\n' "$K_CLPSKFILE" > "$TMPDIR_TEST/psk_noread"
+  printf '%s\n' "$K_CLPSKFILE" >"$TMPDIR_TEST/psk_noread"
   chmod 000 "$TMPDIR_TEST/psk_noread"
   if run_entrypoint WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" "WG_SERVER_PUBKEY=$K_SRVPUB" \
     WG_SERVER_ENDPOINT=1.2.3.4:51820 "WG_PSK_FILE=$TMPDIR_TEST/psk_noread"; then
@@ -2945,7 +2983,7 @@ echo ""
 echo "=== Test 172: A stale claim is taken over rather than worked around ==="
 setup_mock_env
 mkdir -p "$TMPDIR_TEST/run"
-printf '999999\n' > "$TMPDIR_TEST/run/compwire-wg0.pid"
+printf '999999\n' >"$TMPDIR_TEST/run/compwire-wg0.pid"
 run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" || true
 assert_stdout_contains "The tunnel comes up" "Interface wg0 is up"
 assert_stdout_not_contains "The claim was taken, not skipped" "Could not claim"
@@ -3033,7 +3071,7 @@ echo ""
 echo "=== Test 177: A key file whose path contains a space ==="
 setup_mock_env
 mkdir -p "$TMPDIR_TEST/key dir"
-printf '%s\n' "$K_PRIVFILE" > "$TMPDIR_TEST/key dir/priv.key"
+printf '%s\n' "$K_PRIVFILE" >"$TMPDIR_TEST/key dir/priv.key"
 run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY_FILE=$TMPDIR_TEST/key dir/priv.key" || true
 assert_contains "A key file under a path with a space is read" \
   "PrivateKey = $K_PRIVFILE" "$CONFIG_FILE"
@@ -3048,7 +3086,7 @@ run_entrypoint_lingering WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" \
 if grep -qx '30' "$TMPDIR_TEST/sleeps.txt" 2>/dev/null; then
   ok "The monitor asks for 30s between polls"
 else
-  fail "The monitor did not poll on 30s (asked for: $(tr '\n' ' ' < "$TMPDIR_TEST/sleeps.txt" 2>/dev/null))"
+  fail "The monitor did not poll on 30s (asked for: $(tr '\n' ' ' <"$TMPDIR_TEST/sleeps.txt" 2>/dev/null))"
 fi
 cleanup_mock_env
 
@@ -3111,13 +3149,13 @@ setup_mock_env
 patch_entrypoint '/bin/sleep 0.2'
 run_patched env -i PATH="$PATH" MOCK_IFACE_EXISTS=0 MOCK_WGQUICK_DOWNFAIL=1 \
   "MOCK_CONFDIR=$WG_CONFIG_DIR" WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" \
-  sh "$PATCHED" > "$TMPDIR_TEST/stdout.txt" 2>&1 || true
+  sh "$PATCHED" >"$TMPDIR_TEST/stdout.txt" 2>&1 || true
 assert_stdout_contains "A gone interface is reported as gone" "is already gone"
 assert_stdout_not_contains "A gone interface is not reported as standing" "still there"
 run_patched env -i PATH="$PATH" MOCK_IFACE_EXISTS=1 MOCK_WGQUICK_DOWNFAIL=1 \
   "MOCK_IFACE_PUBKEY=$(printf '%s' "$K_PRIV" | "$MOCK_BIN/wg" pubkey)" \
   "MOCK_CONFDIR=$WG_CONFIG_DIR" WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" \
-  sh "$PATCHED" > "$TMPDIR_TEST/stdout.txt" 2>&1 || true
+  sh "$PATCHED" >"$TMPDIR_TEST/stdout.txt" 2>&1 || true
 assert_stdout_contains "A surviving interface is reported as surviving" "still there"
 cleanup_mock_env
 
@@ -3140,8 +3178,8 @@ echo "=== Test 185: A leftover that will not delete stops the start ==="
 setup_mock_env
 MOCK_IFACE_EXISTS=1
 if run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" \
-   "MOCK_IFACE_PUBKEY=$(printf '%s' "$K_PRIV" | "$MOCK_BIN/wg" pubkey)" \
-   MOCK_WGQUICK_DOWNFAIL=1 MOCK_IPDEL_FAIL=1; then
+  "MOCK_IFACE_PUBKEY=$(printf '%s' "$K_PRIV" | "$MOCK_BIN/wg" pubkey)" \
+  MOCK_WGQUICK_DOWNFAIL=1 MOCK_IPDEL_FAIL=1; then
   fail "A leftover that cannot be removed should fail the start"
 else
   ok "A leftover that cannot be removed fails the start"
@@ -3158,7 +3196,7 @@ mkdir -p "$TMPDIR_TEST/run"
 #  A dangling symlink: set -C refuses to create through it and [ -f ] is false.
 ln -s "$TMPDIR_TEST/run/nothing-here" "$TMPDIR_TEST/run/compwire-wg0.pid"
 run_patched env -i PATH="$PATH" MOCK_IFACE_EXISTS=0 "MOCK_CONFDIR=$WG_CONFIG_DIR" \
-  WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" sh "$PATCHED" > "$TMPDIR_TEST/stdout.txt" 2>&1 || true
+  WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" sh "$PATCHED" >"$TMPDIR_TEST/stdout.txt" 2>&1 || true
 assert_stdout_contains "An unclaimable runfile is reported" "Could not claim"
 if [ -L "$TMPDIR_TEST/run/compwire-wg0.pid" ]; then
   ok "A claim that was never taken is not removed on the way out"
@@ -3173,7 +3211,7 @@ setup_mock_env
 patch_entrypoint
 mkdir -p "$WG_CONFIG_DIR/wg0.conf.new"
 run_patched env -i PATH="$PATH" MOCK_IFACE_EXISTS=0 "MOCK_CONFDIR=$WG_CONFIG_DIR" \
-  WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" sh "$PATCHED" > "$TMPDIR_TEST/stdout.txt" 2>&1 || true
+  WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" sh "$PATCHED" >"$TMPDIR_TEST/stdout.txt" 2>&1 || true
 if [ -e "$TMPDIR_TEST/run/compwire-wg0.pid" ]; then
   fail "A failed config write left the claim behind"
 else
@@ -3199,10 +3237,10 @@ echo ""
 echo "=== Test 189: A start that fails leaves an existing config alone ==="
 setup_mock_env
 patch_entrypoint
-printf '[Interface]\nPrivateKey = RUNNING-TUNNEL-KEY\n' > "$WG_CONFIG_DIR/wg0.conf"
+printf '[Interface]\nPrivateKey = RUNNING-TUNNEL-KEY\n' >"$WG_CONFIG_DIR/wg0.conf"
 run_patched env -i PATH="$PATH" MOCK_IFACE_EXISTS=0 "MOCK_CONFDIR=$WG_CONFIG_DIR" \
   WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" WG_PEER_X_PUBKEY=not-a-key \
-  sh "$PATCHED" > "$TMPDIR_TEST/stdout.txt" 2>&1 || true
+  sh "$PATCHED" >"$TMPDIR_TEST/stdout.txt" 2>&1 || true
 assert_stdout_contains "The bad peer key is what stopped it" "WG_PEER_X_PUBKEY must be a 44-character"
 assert_contains "The running tunnel's config survives a failed validation" "PrivateKey = RUNNING-TUNNEL-KEY" "$WG_CONFIG_DIR/wg0.conf"
 if [ -e "$WG_CONFIG_DIR/wg0.conf.new" ]; then
@@ -3210,10 +3248,10 @@ if [ -e "$WG_CONFIG_DIR/wg0.conf.new" ]; then
 else
   ok "The staged config is cleaned up"
 fi
-printf '[Interface]\nPrivateKey = RUNNING-TUNNEL-KEY\n' > "$WG_CONFIG_DIR/wg0.conf"
+printf '[Interface]\nPrivateKey = RUNNING-TUNNEL-KEY\n' >"$WG_CONFIG_DIR/wg0.conf"
 run_patched env -i PATH="$PATH" MOCK_IFACE_EXISTS=1 MOCK_IFACE_PUBKEY=FAKEPUBsomeoneelse \
   "MOCK_CONFDIR=$WG_CONFIG_DIR" WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" \
-  sh "$PATCHED" > "$TMPDIR_TEST/stdout.txt" 2>&1 || true
+  sh "$PATCHED" >"$TMPDIR_TEST/stdout.txt" 2>&1 || true
 assert_stdout_contains "The foreign interface is what stopped it" "belongs to something else"
 assert_contains "The running tunnel's config survives a refused start" "PrivateKey = RUNNING-TUNNEL-KEY" "$WG_CONFIG_DIR/wg0.conf"
 cleanup_mock_env
@@ -3224,7 +3262,7 @@ setup_mock_env
 patch_entrypoint
 mkdir -p "$WG_CONFIG_DIR/wg0.conf"
 run_patched env -i PATH="$PATH" MOCK_IFACE_EXISTS=0 "MOCK_CONFDIR=$WG_CONFIG_DIR" \
-  WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" sh "$PATCHED" > "$TMPDIR_TEST/stdout.txt" 2>&1 || true
+  WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" sh "$PATCHED" >"$TMPDIR_TEST/stdout.txt" 2>&1 || true
 assert_stdout_contains "The failed rename is named as such" "Could not move"
 assert_stdout_not_contains "It is not reported as a failed create" "Could not create"
 #  Every later test writes this path.
@@ -3257,13 +3295,13 @@ echo ""
 echo "=== Test 192: A stale resolvconf subscriber is dropped before bring-up ==="
 setup_mock_env
 RCLOG="$TMPDIR_TEST/resolvconf.log"
-: > "$RCLOG"
+: >"$RCLOG"
 run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" WG_DNS=1.1.1.1 "MOCK_RESOLVCONF_LOG=$RCLOG" || true
 assert_contains "The subscriber for this interface is cleared" "-d wg0" "$RCLOG"
-: > "$RCLOG"
+: >"$RCLOG"
 run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" WG_IFACE=wg9 WG_DNS=1.1.1.1 "MOCK_RESOLVCONF_LOG=$RCLOG" || true
 assert_contains "It follows WG_IFACE" "-d wg9" "$RCLOG"
-: > "$RCLOG"
+: >"$RCLOG"
 run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" "MOCK_RESOLVCONF_LOG=$RCLOG" || true
 if [ -s "$RCLOG" ]; then
   fail "resolvconf was called without WG_DNS"
@@ -3302,8 +3340,8 @@ run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" WG_IFACE=wg3 WG_ADDRESS=1
   WG_PRE_DOWN=true WG_POST_DOWN=true "WG_PEER_BERLIN_PUBKEY=$K_BERLIN" \
   WG_PEER_BERLIN_ALLOWED_IPS=10.77.0.2/32 || true
 assert_stdout_not_contains "No documented server variable is flagged" "No such variable"
-printf '%s' "$K_PRIVFILE" > "$TMPDIR_TEST/known_priv.txt"
-printf '%s' "$K_CLPSKFILE" > "$TMPDIR_TEST/known_psk.txt"
+printf '%s' "$K_PRIVFILE" >"$TMPDIR_TEST/known_priv.txt"
+printf '%s' "$K_CLPSKFILE" >"$TMPDIR_TEST/known_psk.txt"
 run_entrypoint WG_ROLE=client "WG_PRIVATE_KEY_FILE=$TMPDIR_TEST/known_priv.txt" \
   "WG_PSK_FILE=$TMPDIR_TEST/known_psk.txt" "WG_SERVER_PUBKEY=$K_SRVPUB" \
   WG_SERVER_ENDPOINT=vpn.example.com:51820 WG_ALLOWED_IPS=0.0.0.0/0 WG_KEEPALIVE=15 || true
@@ -3320,6 +3358,6 @@ cleanup_mock_env
 
 echo ""
 echo "=================================="
-printf   "  Result: %d passed, %d failed\n" "$PASS" "$FAIL"
+printf "  Result: %d passed, %d failed\n" "$PASS" "$FAIL"
 echo "=================================="
 [ "$FAIL" -eq 0 ]

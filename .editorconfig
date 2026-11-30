@@ -11,5 +11,5 @@ trim_trailing_whitespace = true
 [*.{yml,yaml,json}]
 indent_size = 2
 
-[*.sh]
+[{entrypoint.sh,tests/*.sh}]
 indent_size = 2

@@ -20,7 +20,6 @@
 
 - [ ] One concern per pull request
 - [ ] I understand the problem, what this change does and why it's built this way
-- [ ] The change is tested and works locally
 - [ ] Tests added for the behavior that changed
 - [ ] An entry under `Unreleased` in `CHANGELOG.md` for what users will notice
 - [ ] `shellcheck` and both test suites pass

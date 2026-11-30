@@ -1,6 +1,8 @@
 # Changelog
 
-All notable changes to this project are documented in this file, in the format of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
@@ -10,7 +12,7 @@ All notable changes to this project are documented in this file, in the format o
 
 ## [1.0.3] - 2026-11-11
 
-### Dependencies
+### Changed
 
 - alpine 3.24.3 -> 3.24.4 (#6)
 
@@ -19,44 +21,40 @@ All notable changes to this project are documented in this file, in the format o
 ### Changed
 
 - Every Alpine patch is followed by a compwire patch release with the latest package fixes.
-
-### Dependencies
-
 - alpine 3.24 -> 3.24.3
 
 ## [1.0.1] - 2026-09-17
-
-### Changed
-
-- The license is GPL-3.0-only instead of the Business Source License 1.1.
-
-### Removed
-
-- The `compose.yml` in the repository root. The README and the examples have the compose files.
 
 ### Security
 
 - The private key reaches the disk only after every check has passed.
 
-## [1.0.0] - 2026-08-13
+### Removed
 
-### Breaking changes
-
-- The `showqr` command is gone. Set up a phone by hand with the values a client container would get.
-- A misspelled `WG_PEER_*` variable, an unknown command or an empty key file stops the start instead of being ignored.
-- Two peers with the same key or the same allowed network stop the start.
-
-### Added
-
-- `genpsk` prints a pre-shared key.
-- An example that passes every key as a Docker secret.
-- A tunnel left behind by a killed container is taken over on the next start.
-- A warning for a `WG_*` variable the container does not read, such as a typo.
-- Warnings for settings that start but carry no traffic.
-- More checks of keys, addresses, endpoints, interface names and DNS before the tunnel starts.
+- The `compose.yml` in the repository root. The README and the examples have the compose files.
 
 ### Changed
 
+- The license is GPL-3.0-only instead of the Business Source License 1.1.
+
+## [1.0.0] - 2026-08-13
+
+### Security
+
+- `docker build` in the repository no longer sends `.env` and `secrets/` to the Docker daemon.
+- Hook commands no longer see the pre-shared keys of peers.
+- The config file is private from the moment it is created.
+- The compose files drop every capability but `NET_ADMIN`.
+- `.gitignore` covers the `.env` and the key files the examples ask for.
+
+### Removed
+
+- **Breaking:** The `showqr` command is gone. Set up a phone by hand with the values a client container would get.
+
+### Changed
+
+- **Breaking:** A misspelled `WG_PEER_*` variable, an unknown command or an empty key file stops the start instead of being ignored.
+- **Breaking:** Two peers with the same key or the same allowed network stop the start.
 - The client healthcheck follows `WG_KEEPALIVE`.
 - The healthcheck needs a key on the interface, not just a device of that name.
 - A failed start names the usual causes.
@@ -79,19 +77,16 @@ All notable changes to this project are documented in this file, in the format o
 - The full tunnel example left firewall rules behind after a failed start.
 - A prerelease could move the `latest` image tag.
 
-### Security
-
-- `docker build` in the repository no longer sends `.env` and `secrets/` to the Docker daemon.
-- Hook commands no longer see the pre-shared keys of peers.
-- The config file is private from the moment it is created.
-- The compose files drop every capability but `NET_ADMIN`.
-- `.gitignore` covers the `.env` and the key files the examples ask for.
-
-## [0.2.0] - 2026-07-14
-
 ### Added
 
-- Malformed keys, addresses and peer IDs stop the start.
+- `genpsk` prints a pre-shared key.
+- An example that passes every key as a Docker secret.
+- A tunnel left behind by a killed container is taken over on the next start.
+- A warning for a `WG_*` variable the container does not read, such as a typo.
+- Warnings for settings that start but carry no traffic.
+- More checks of keys, addresses, endpoints, interface names and DNS before the tunnel starts.
+
+## [0.2.0] - 2026-07-14
 
 ### Changed
 
@@ -101,9 +96,13 @@ All notable changes to this project are documented in this file, in the format o
 
 - Server and client on one host both tried to use port 51820.
 
+### Added
+
+- Malformed keys, addresses and peer IDs stop the start.
+
 ## [0.1.3] - 2026-06-10
 
-### Dependencies
+### Changed
 
 - alpine 3.23 -> 3.24 (#4)
 

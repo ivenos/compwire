@@ -12,10 +12,19 @@ SKIP=0
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
-log()  { printf '[%s] %s\n' "$(date -u +%H:%M:%S)" "$*"; }
-ok()   { printf '  [PASS] %s\n' "$*"; PASS=$(( PASS + 1 )); }
-fail() { printf '  [FAIL] %s\n' "$*"; FAIL=$(( FAIL + 1 )); }
-skip() { printf '  [SKIP] %s\n' "$*"; SKIP=$(( SKIP + 1 )); }
+log() { printf '[%s] %s\n' "$(date -u +%H:%M:%S)" "$*"; }
+ok() {
+  printf '  [PASS] %s\n' "$*"
+  PASS=$((PASS + 1))
+}
+fail() {
+  printf '  [FAIL] %s\n' "$*"
+  FAIL=$((FAIL + 1))
+}
+skip() {
+  printf '  [SKIP] %s\n' "$*"
+  SKIP=$((SKIP + 1))
+}
 
 # --- Helpers ---
 parse_key() { grep "^${1}=" | cut -d= -f2-; }
@@ -23,7 +32,7 @@ parse_key() { grep "^${1}=" | cut -d= -f2-; }
 genkeys() {
   _out=$(docker run --rm "$IMAGE" genkey)
   _priv=$(printf '%s' "$_out" | parse_key PRIVATE_KEY)
-  _pub=$(printf '%s'  "$_out" | parse_key PUBLIC_KEY)
+  _pub=$(printf '%s' "$_out" | parse_key PUBLIC_KEY)
   # A pipeline hides grep's status, so an empty key would travel into the
   # scenario and fail several steps later under an unrelated symptom.
   if [ -z "$_priv" ] || [ -z "$_pub" ]; then
@@ -40,7 +49,7 @@ ping_test() {
       ok "$_label"
       return 0
     fi
-    _tries=$(( _tries + 1 ))
+    _tries=$((_tries + 1))
     sleep 2
   done
   fail "$_label"
@@ -67,7 +76,8 @@ scenario_cleanup() {
 }
 
 scenario_start() {
-  _net_name="$1"; shift
+  _net_name="$1"
+  shift
   _CONTAINERS=""
   # Claimed only once it exists, or a failed create lets the EXIT trap delete
   # somebody else's network.
@@ -78,7 +88,8 @@ scenario_start() {
 # Labeled rather than listed: `docker run -d` can exit non-zero with the container
 # already created, and a name recorded only on success leaves that one behind.
 scenario_run() {
-  _name="$1"; shift
+  _name="$1"
+  shift
   docker run -d --label "$RUN_LABEL" --name "$_name" "$@"
   _CONTAINERS="${_CONTAINERS:+$_CONTAINERS }$_name"
 }
@@ -110,11 +121,17 @@ assert_healthy() {
     _status="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$_c" 2>/dev/null)" || _status=missing
     [ -n "$_status" ] || _status=missing
     case "$_status" in
-      healthy)          ok "$_label (docker health: healthy)"; return 0 ;;
-      none|missing)     fail "$_label -- no healthcheck reported by docker"; return 0 ;;
+    healthy)
+      ok "$_label (docker health: healthy)"
+      return 0
+      ;;
+    none | missing)
+      fail "$_label -- no healthcheck reported by docker"
+      return 0
+      ;;
     esac
     sleep 3
-    _waited=$(( _waited + 3 ))
+    _waited=$((_waited + 3))
   done
   fail "$_label -- still '$_status' after ${_waited}s"
 }
@@ -168,11 +185,16 @@ echo "# Scenario: basic  (examples/basic.yaml)"
 echo "################################################################"
 
 RUN="$$b"
-SRV="wg-basic-srv-$RUN"; CL="wg-basic-cl-$RUN"
+SRV="wg-basic-srv-$RUN"
+CL="wg-basic-cl-$RUN"
 scenario_start "wg-basic-$RUN"
 
-_s=$(genkeys); SRV_PRIV="${_s% *}"; SRV_PUB="${_s#* }"
-_c=$(genkeys); CL_PRIV="${_c% *}";  CL_PUB="${_c#* }"
+_s=$(genkeys)
+SRV_PRIV="${_s% *}"
+SRV_PUB="${_s#* }"
+_c=$(genkeys)
+CL_PRIV="${_c% *}"
+CL_PUB="${_c#* }"
 
 scenario_run "$SRV" \
   --network "wg-basic-$RUN" \
@@ -201,7 +223,7 @@ log "Waiting 15s for handshake..."
 sleep 15
 
 assert_running "$SRV" "basic: server is running" || true
-assert_running "$CL"  "basic: client is running" || true
+assert_running "$CL" "basic: client is running" || true
 
 ping_test "$CL" 10.77.0.1 "basic: client -> server (10.77.0.1)"
 
@@ -239,12 +261,20 @@ echo "# Scenario: multi-client  (examples/multi-client.yaml)"
 echo "################################################################"
 
 RUN="$$m"
-SRV="wg-mc-srv-$RUN"; CL1="wg-mc-cl1-$RUN"; CL2="wg-mc-cl2-$RUN"
+SRV="wg-mc-srv-$RUN"
+CL1="wg-mc-cl1-$RUN"
+CL2="wg-mc-cl2-$RUN"
 scenario_start "wg-mc-$RUN"
 
-_s=$(genkeys); SRV_PRIV="${_s% *}"; SRV_PUB="${_s#* }"
-_1=$(genkeys); CL1_PRIV="${_1% *}"; CL1_PUB="${_1#* }"
-_2=$(genkeys); CL2_PRIV="${_2% *}"; CL2_PUB="${_2#* }"
+_s=$(genkeys)
+SRV_PRIV="${_s% *}"
+SRV_PUB="${_s#* }"
+_1=$(genkeys)
+CL1_PRIV="${_1% *}"
+CL1_PUB="${_1#* }"
+_2=$(genkeys)
+CL2_PRIV="${_2% *}"
+CL2_PUB="${_2#* }"
 PSK=$(docker run --rm "$IMAGE" genpsk | tr -d '\n')
 
 POST_UP='iptables -A FORWARD -i wg0 -j ACCEPT; iptables -A FORWARD -o wg0 -j ACCEPT'
@@ -322,16 +352,16 @@ else
 fi
 
 # PSK on server for client2
-if docker exec "$SRV" wg show wg0 preshared-keys 2>/dev/null \
-   | grep -F "$CL2_PUB" | grep -qv "(none)"; then
+if docker exec "$SRV" wg show wg0 preshared-keys 2>/dev/null |
+  grep -F "$CL2_PUB" | grep -qv "(none)"; then
   ok "multi-client: PSK configured for client2 on server"
 else
   fail "multi-client: PSK not found in server preshared-keys"
 fi
 
 # MTU
-SRV_MTU=$(docker exec "$SRV" ip link show wg0 2>/dev/null \
-  | grep -oE 'mtu [0-9]+' | awk '{print $2}') || SRV_MTU=""
+SRV_MTU=$(docker exec "$SRV" ip link show wg0 2>/dev/null |
+  grep -oE 'mtu [0-9]+' | awk '{print $2}') || SRV_MTU=""
 if [ "$SRV_MTU" = "1420" ]; then
   ok "multi-client: WG_MTU=1420 applied on server wg0"
 else
@@ -359,7 +389,8 @@ echo "# Scenario: ipv6-endpoint  (examples/ipv6-endpoint.yaml)"
 echo "################################################################"
 
 RUN="$$6"
-SRV="wg-v6-srv-$RUN"; CL="wg-v6-cl-$RUN"
+SRV="wg-v6-srv-$RUN"
+CL="wg-v6-cl-$RUN"
 # A plain bridge has no IPv6 address at all, which drops this scenario into the
 # config-only branch below - the one thing the unit tests already cover.
 if ! scenario_start "wg-v6-$RUN" --ipv6 --subnet fd00:c0de:1::/64; then
@@ -367,8 +398,12 @@ if ! scenario_start "wg-v6-$RUN" --ipv6 --subnet fd00:c0de:1::/64; then
   scenario_start "wg-v6-$RUN"
 fi
 
-_s=$(genkeys); SRV_PRIV="${_s% *}"; SRV_PUB="${_s#* }"
-_c=$(genkeys); CL_PRIV="${_c% *}";  CL_PUB="${_c#* }"
+_s=$(genkeys)
+SRV_PRIV="${_s% *}"
+SRV_PUB="${_s#* }"
+_c=$(genkeys)
+CL_PRIV="${_c% *}"
+CL_PUB="${_c#* }"
 
 scenario_run "$SRV" \
   --network "wg-v6-$RUN" \
@@ -385,8 +420,8 @@ _raw_ipv6=$(docker inspect "$SRV" \
 # Accept only values that look like IPv6 (contain ':'); Docker returns
 # "invalid IP" or empty string when the network has no IPv6 support.
 case "$_raw_ipv6" in
-  *:*) SRV_IPV6="$_raw_ipv6" ;;
-  *)   SRV_IPV6="" ;;
+*:*) SRV_IPV6="$_raw_ipv6" ;;
+*) SRV_IPV6="" ;;
 esac
 log "ipv6-endpoint/server started - IPv6: ${SRV_IPV6:-<none>}"
 sleep 3
@@ -428,7 +463,7 @@ else
   sleep 15
 
   assert_running "$SRV" "ipv6-endpoint: server is running" || true
-  assert_running "$CL"  "ipv6-endpoint: client is running" || true
+  assert_running "$CL" "ipv6-endpoint: client is running" || true
 
   ping_test "$CL" 10.77.0.1 "ipv6-endpoint: client -> server via IPv6 transport"
 
@@ -459,8 +494,10 @@ else
   fail "genpsk: unexpected output '$_psk'"
 fi
 
-_qk=$(genkeys); _qpriv="${_qk% *}"
-_srv=$(genkeys); _srvpub="${_srv#* }"
+_qk=$(genkeys)
+_qpriv="${_qk% *}"
+_srv=$(genkeys)
+_srvpub="${_srv#* }"
 
 # Exit code alone would also pass against an image that fails for any reason at
 # all, and this ran green on a host where every tunnel scenario failed.
@@ -494,27 +531,27 @@ sleep 2
 if ! assert_running "$STOPC" "shutdown: client is up before the signal"; then
   skip "shutdown: timing, exit code and cleanup count (nothing was signaled)"
 else
-_t0=$(date +%s)
-docker stop -t 10 "$STOPC" >/dev/null 2>&1 || true
-_elapsed=$(( $(date +%s) - _t0 ))
-_code=$(docker inspect -f '{{.State.ExitCode}}' "$STOPC" 2>/dev/null || echo "?")
-if [ "$_elapsed" -lt 8 ]; then
-  ok "shutdown: container exits promptly (${_elapsed}s)"
-else
-  fail "shutdown: container needed ${_elapsed}s, i.e. it was SIGKILLed"
-fi
-# 143 exactly: a crash during the stop window also produces "not 137".
-if [ "$_code" = "143" ]; then
-  ok "shutdown: exit code 143 (clean SIGTERM path)"
-else
-  fail "shutdown: exit code $_code, expected 143"
-fi
-_shutdowns=$(docker logs "$STOPC" 2>&1 | grep -c "Shutting down" || true)
-if [ "$_shutdowns" = "1" ]; then
-  ok "shutdown: cleanup runs exactly once"
-else
-  fail "shutdown: cleanup ran $_shutdowns times"
-fi
+  _t0=$(date +%s)
+  docker stop -t 10 "$STOPC" >/dev/null 2>&1 || true
+  _elapsed=$(($(date +%s) - _t0))
+  _code=$(docker inspect -f '{{.State.ExitCode}}' "$STOPC" 2>/dev/null || echo "?")
+  if [ "$_elapsed" -lt 8 ]; then
+    ok "shutdown: container exits promptly (${_elapsed}s)"
+  else
+    fail "shutdown: container needed ${_elapsed}s, i.e. it was SIGKILLed"
+  fi
+  # 143 exactly: a crash during the stop window also produces "not 137".
+  if [ "$_code" = "143" ]; then
+    ok "shutdown: exit code 143 (clean SIGTERM path)"
+  else
+    fail "shutdown: exit code $_code, expected 143"
+  fi
+  _shutdowns=$(docker logs "$STOPC" 2>&1 | grep -c "Shutting down" || true)
+  if [ "$_shutdowns" = "1" ]; then
+    ok "shutdown: cleanup runs exactly once"
+  else
+    fail "shutdown: cleanup ran $_shutdowns times"
+  fi
 fi
 scenario_cleanup
 
@@ -544,7 +581,8 @@ scenario_run "$VALC" \
 _w=0
 while [ "$_w" -lt 50 ]; do
   [ "$(docker inspect -f '{{.State.Running}}' "$VALC" 2>/dev/null)" = "true" ] && break
-  sleep 0.1; _w=$(( _w + 1 ))
+  sleep 0.1
+  _w=$((_w + 1))
 done
 if docker logs "$VALC" 2>&1 | grep -q "Starting WireGuard"; then
   fail "validation signal: validation was already over before anything was signaled"
@@ -554,7 +592,7 @@ elif ! assert_running "$VALC" "validation signal: container is still validating"
 else
   _t0=$(date +%s)
   docker stop -t 10 "$VALC" >/dev/null 2>&1 || true
-  _elapsed=$(( $(date +%s) - _t0 ))
+  _elapsed=$(($(date +%s) - _t0))
   _code=$(docker inspect -f '{{.State.ExitCode}}' "$VALC" 2>/dev/null || echo "?")
   # Without the trap this is 10s and 137, because the signal never arrives.
   if [ "$_elapsed" -lt 8 ]; then
@@ -587,8 +625,10 @@ RUN="$$d"
 SRV="wg-dns-srv-$RUN"
 scenario_start "wg-dns-$RUN"
 
-_s=$(genkeys); SRV_PRIV="${_s% *}"
-_c=$(genkeys); CL_PUB="${_c#* }"
+_s=$(genkeys)
+SRV_PRIV="${_s% *}"
+_c=$(genkeys)
+CL_PUB="${_c#* }"
 
 scenario_run "$SRV" \
   --network "wg-dns-$RUN" \
@@ -634,11 +674,16 @@ echo "################################################################"
 
 # Every compose file runs the image this way; above only the multi-client server does.
 RUN="$$h"
-SRV="wg-hard-srv-$RUN"; CL="wg-hard-cl-$RUN"
+SRV="wg-hard-srv-$RUN"
+CL="wg-hard-cl-$RUN"
 scenario_start "wg-hard-$RUN"
 
-_s=$(genkeys); SRV_PRIV="${_s% *}"; SRV_PUB="${_s#* }"
-_c=$(genkeys); CL_PRIV="${_c% *}";  CL_PUB="${_c#* }"
+_s=$(genkeys)
+SRV_PRIV="${_s% *}"
+SRV_PUB="${_s#* }"
+_c=$(genkeys)
+CL_PRIV="${_c% *}"
+CL_PUB="${_c#* }"
 PSK=$(docker run --rm "$IMAGE" genpsk)
 
 HARDENED="--cap-drop ALL --cap-add NET_ADMIN"
@@ -704,6 +749,6 @@ scenario_cleanup
 
 echo ""
 echo "=================================================================="
-printf   "  Result: %d passed, %d failed, %d skipped\n" "$PASS" "$FAIL" "$SKIP"
+printf "  Result: %d passed, %d failed, %d skipped\n" "$PASS" "$FAIL" "$SKIP"
 echo "=================================================================="
 [ "$FAIL" -eq 0 ]

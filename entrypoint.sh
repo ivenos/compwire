@@ -12,34 +12,37 @@ _say() {
   _say_msg="$(printf '%s' "$*" | tr -d '\000-\010\012-\037\177')"
   printf '[%s] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$_say_msg"
 }
-log()  { _say "$*"; }
+log() { _say "$*"; }
 warn() { _say "WARNING: $*" >&2; }
-die()  { _say "ERROR: $*" >&2; exit 1; }
+die() {
+  _say "ERROR: $*" >&2
+  exit 1
+}
 
 # --- Subcommands ---
 [ "$#" -le 1 ] || die "Too many arguments: '$*'. Supported: genkey, genpsk."
 case "${1:-}" in
-  genkey)
-    priv=$(wg genkey)
-    pub=$(printf '%s' "$priv" | wg pubkey)
-    printf 'PRIVATE_KEY=%s\nPUBLIC_KEY=%s\n' "$priv" "$pub"
-    exit 0
-    ;;
-  genpsk)
-    wg genpsk
-    exit 0
-    ;;
-  '') ;;
-  *) die "Unknown argument: '$1'. Supported: genkey, genpsk." ;;
+genkey)
+  priv=$(wg genkey)
+  pub=$(printf '%s' "$priv" | wg pubkey)
+  printf 'PRIVATE_KEY=%s\nPUBLIC_KEY=%s\n' "$priv" "$pub"
+  exit 0
+  ;;
+genpsk)
+  wg genpsk
+  exit 0
+  ;;
+'') ;;
+*) die "Unknown argument: '$1'. Supported: genkey, genpsk." ;;
 esac
 
 # Length first: busybox test errors out beyond 64 bits instead of comparing.
 validate_uint() {
   _ui_label="$1" _ui_val="$2" _ui_min="$3" _ui_max="$4" _ui_ctx="${5:-$2}"
   case "$_ui_val" in
-    ''|*[!0-9]*) die "$_ui_label must be a number (got: '$_ui_ctx')." ;;
-    # $(( )) reads a leading zero as octal, and the healthcheck does that on WG_KEEPALIVE.
-    0?*) die "$_ui_label must not have a leading zero (got: '$_ui_ctx')." ;;
+  '' | *[!0-9]*) die "$_ui_label must be a number (got: '$_ui_ctx')." ;;
+  # $(( )) reads a leading zero as octal, and the healthcheck does that on WG_KEEPALIVE.
+  0?*) die "$_ui_label must not have a leading zero (got: '$_ui_ctx')." ;;
   esac
   if [ "${#_ui_val}" -gt "${#_ui_max}" ] || [ "$_ui_val" -lt "$_ui_min" ] || [ "$_ui_val" -gt "$_ui_max" ]; then
     die "$_ui_label must be ${_ui_min}-${_ui_max} (got: '$_ui_ctx')."
@@ -51,9 +54,9 @@ trim_spaces() {
   _trimmed="$1"
   while :; do
     case "$_trimmed" in
-      [[:blank:]]*) _trimmed="${_trimmed#?}" ;;
-      *[[:blank:]]) _trimmed="${_trimmed%?}" ;;
-      *)    break ;;
+    [[:blank:]]*) _trimmed="${_trimmed#?}" ;;
+    *[[:blank:]]) _trimmed="${_trimmed%?}" ;;
+    *) break ;;
     esac
   done
 }
@@ -78,49 +81,53 @@ validate_ipv6() {
   _v6_label="$1" _v6_ip="$2" _v6_ctx="${3:-$2}"
   # An embedded IPv4 tail stands for the last two groups.
   case "$_v6_ip" in
-    *.*)
-      validate_ipv4 "$_v6_label" "${_v6_ip##*:}" "$_v6_ctx"
-      _v6_ip="${_v6_ip%:*}:0:0"
-      ;;
+  *.*)
+    validate_ipv4 "$_v6_label" "${_v6_ip##*:}" "$_v6_ctx"
+    _v6_ip="${_v6_ip%:*}:0:0"
+    ;;
   esac
   case "$_v6_ip" in
-    *[!0-9a-fA-F:]*) die "$_v6_label is not a valid IPv6 address in '$_v6_ctx'." ;;
+  *[!0-9a-fA-F:]*) die "$_v6_label is not a valid IPv6 address in '$_v6_ctx'." ;;
   esac
   case "$_v6_ip" in
-    *:::*) die "$_v6_label is not a valid IPv6 address in '$_v6_ctx' (':::')." ;;
+  *:::*) die "$_v6_label is not a valid IPv6 address in '$_v6_ctx' (':::')." ;;
   esac
   case "$_v6_ip" in
-    *::*::*) die "$_v6_label is not a valid IPv6 address in '$_v6_ctx' (multiple '::')." ;;
+  *::*::*) die "$_v6_label is not a valid IPv6 address in '$_v6_ctx' (multiple '::')." ;;
   esac
   case "$_v6_ip" in
-    ::*) ;;
-    :*) die "$_v6_label is not a valid IPv6 address in '$_v6_ctx' (leading single ':')." ;;
+  ::*) ;;
+  :*) die "$_v6_label is not a valid IPv6 address in '$_v6_ctx' (leading single ':')." ;;
   esac
   case "$_v6_ip" in
-    *::) ;;
-    *:) die "$_v6_label is not a valid IPv6 address in '$_v6_ctx' (trailing single ':')." ;;
+  *::) ;;
+  *:) die "$_v6_label is not a valid IPv6 address in '$_v6_ctx' (trailing single ':')." ;;
   esac
   _v6_colons=$(printf '%s' "$_v6_ip" | tr -cd ':' | wc -c | tr -d ' ')
   # 1:2:3:4:5:6:7:: is eight colons and correct; in the middle '::' never is.
   _v6_max=7
   case "$_v6_ip" in
-    ::*|*::) _v6_max=8 ;;
+  ::* | *::) _v6_max=8 ;;
   esac
   if [ "$_v6_colons" -gt "$_v6_max" ]; then
     die "$_v6_label is not a valid IPv6 address in '$_v6_ctx' (too many colons)."
   fi
   case "$_v6_ip" in
-    *::*) ;;
-    *)
-      if [ "$_v6_colons" -ne 7 ]; then
-        die "$_v6_label is not a valid IPv6 address in '$_v6_ctx' (fewer than 8 groups without '::')."
-      fi
-      ;;
+  *::*) ;;
+  *)
+    if [ "$_v6_colons" -ne 7 ]; then
+      die "$_v6_label is not a valid IPv6 address in '$_v6_ctx' (fewer than 8 groups without '::')."
+    fi
+    ;;
   esac
-  _v6IFS="$IFS"; IFS=':'
+  _v6IFS="$IFS"
+  IFS=':'
   for _v6_group in $_v6_ip; do
     case "$_v6_group" in
-      ?????*) IFS="$_v6IFS"; die "$_v6_label is not a valid IPv6 address in '$_v6_ctx' (group '$_v6_group' too long)." ;;
+    ?????*)
+      IFS="$_v6IFS"
+      die "$_v6_label is not a valid IPv6 address in '$_v6_ctx' (group '$_v6_group' too long)."
+      ;;
     esac
   done
   IFS="$_v6IFS"
@@ -130,21 +137,21 @@ validate_cidr() {
   _label="$1" _cidr="$2"
   # Ahead of everything else: wg glues "10.0.0.1/24 10.0.0.2/24" into one address.
   case "$_cidr" in
-    *[[:blank:]]*) die "$_label separates entries with a comma, and '$_cidr' has a blank inside one." ;;
+  *[[:blank:]]*) die "$_label separates entries with a comma, and '$_cidr' has a blank inside one." ;;
   esac
   _ip="${_cidr%/*}" _prefix="${_cidr#*/}"
-  [ "$_ip" = "$_cidr" ] && \
+  [ "$_ip" = "$_cidr" ] &&
     die "$_label must be in CIDR notation (e.g. 10.0.0.1/24 or fd00::1/64), got: '$_cidr'."
   [ -z "$_ip" ] && die "$_label has an empty address in '$_cidr'."
   case "$_ip" in
-    *:*)
-      validate_uint "$_label IPv6 prefix" "$_prefix" 0 128 "$_cidr"
-      validate_ipv6 "$_label" "$_ip" "$_cidr"
-      ;;
-    *)
-      validate_uint "$_label prefix" "$_prefix" 0 32 "$_cidr"
-      validate_ipv4 "$_label" "$_ip" "$_cidr"
-      ;;
+  *:*)
+    validate_uint "$_label IPv6 prefix" "$_prefix" 0 128 "$_cidr"
+    validate_ipv6 "$_label" "$_ip" "$_cidr"
+    ;;
+  *)
+    validate_uint "$_label prefix" "$_prefix" 0 32 "$_cidr"
+    validate_ipv4 "$_label" "$_ip" "$_cidr"
+    ;;
   esac
 }
 
@@ -152,8 +159,8 @@ validate_cidr() {
 normalize_cidr() {
   _norm="$1"
   case "$_norm" in
-    *:*) ;;
-    *) return 0 ;;
+  *:*) ;;
+  *) return 0 ;;
   esac
   _norm="$(printf '%s' "$_norm" | awk -F/ '{
     a = tolower($1)
@@ -211,9 +218,9 @@ mask_cidr() {
 network_key() {
   _nk="$1"
   case "$_nk" in
-    */*) ;;
-    *:*) _nk="${_nk}/128" ;;
-    *)   _nk="${_nk}/32" ;;
+  */*) ;;
+  *:*) _nk="${_nk}/128" ;;
+  *) _nk="${_nk}/32" ;;
   esac
   normalize_cidr "$_nk"
   mask_cidr "$_norm"
@@ -224,31 +231,39 @@ validate_cidr_list() {
   validate_no_newline "$_label" "$_list"
   # A trailing comma produces no empty field when the shell splits the list.
   case "$_list" in
-    ,*|*,) die "$_label must not start or end with a comma (got: '$_list')." ;;
+  ,* | *,) die "$_label must not start or end with a comma (got: '$_list')." ;;
   esac
   _cl_seen="" _cl_seen6=""
-  _oIFS="$IFS"; IFS=','
+  _oIFS="$IFS"
+  IFS=','
   # shellcheck disable=SC2086
   for _entry in $_list; do
-    trim_spaces "$_entry"; _entry="$_trimmed"
+    trim_spaces "$_entry"
+    _entry="$_trimmed"
     [ -z "$_entry" ] && die "$_label contains an empty entry in '$_list'."
     validate_cidr "$_label" "$_entry"
     # wg-quick's second `ip address add` fails, under a message about the kernel module.
     normalize_cidr "$_entry"
     case " $_cl_seen " in
-      *" $_norm "*) IFS="$_oIFS"; die "$_label lists '$_entry' twice." ;;
+    *" $_norm "*)
+      IFS="$_oIFS"
+      die "$_label lists '$_entry' twice."
+      ;;
     esac
     _cl_seen="${_cl_seen} ${_norm}"
     # ipv6_chk_same_addr ignores the prefix; it guards `ip address add`, not routes.
     if [ "$_ifaddr" = "1" ]; then
       case "$_entry" in
-        *:*)
-          _cl_addr="${_norm%%/*}"
-          case " $_cl_seen6 " in
-            *" $_cl_addr "*) IFS="$_oIFS"; die "$_label already lists the address in '$_entry' with a different prefix. The kernel compares IPv6 addresses without their prefix and refuses the second one." ;;
-          esac
-          _cl_seen6="${_cl_seen6} ${_cl_addr}"
+      *:*)
+        _cl_addr="${_norm%%/*}"
+        case " $_cl_seen6 " in
+        *" $_cl_addr "*)
+          IFS="$_oIFS"
+          die "$_label already lists the address in '$_entry' with a different prefix. The kernel compares IPv6 addresses without their prefix and refuses the second one."
           ;;
+        esac
+        _cl_seen6="${_cl_seen6} ${_cl_addr}"
+        ;;
       esac
     fi
   done
@@ -262,8 +277,8 @@ validate_mtu() {
 # Validate Table: 'auto', 'off', or a routing table ID (32-bit).
 validate_table() {
   case "$1" in
-    auto|off) return 0 ;;
-    ''|*[!0-9]*) die "WG_TABLE must be 'auto', 'off', or a positive integer (got: '$1')." ;;
+  auto | off) return 0 ;;
+  '' | *[!0-9]*) die "WG_TABLE must be 'auto', 'off', or a positive integer (got: '$1')." ;;
   esac
   validate_uint "WG_TABLE" "$1" 1 4294967295
 }
@@ -271,7 +286,7 @@ validate_table() {
 # Reject newlines - would inject extra config keys. YAML's '>' and '|' append one.
 validate_no_newline() {
   case "$2" in
-    *'
+  *'
 '*) die "$1 must not contain newline characters. A YAML block scalar written with '>' or '|' appends one; use '>-' or '|-'." ;;
   esac
 }
@@ -280,39 +295,41 @@ validate_no_newline() {
 validate_dns() {
   # Underscore is not legal in a hostname but common in AD search domains.
   case "$1" in
-    *[!A-Za-z0-9._:,[:blank:]-]*) die "WG_DNS contains invalid characters: '$1'." ;;
+  *[!A-Za-z0-9._:,[:blank:]-]*) die "WG_DNS contains invalid characters: '$1'." ;;
   esac
-  trim_spaces "$1"; _dns_list="$_trimmed"
+  trim_spaces "$1"
+  _dns_list="$_trimmed"
   [ -z "$_dns_list" ] && die "WG_DNS is set but lists no entry."
   # Against the trimmed value, or " ,1.1.1.1" walks straight past this.
   case "$_dns_list" in
-    ,*|*,) die "WG_DNS must not start or end with a comma (got: '$1')." ;;
-    *,,*) die "WG_DNS contains an empty entry (got: '$1')." ;;
+  ,* | *,) die "WG_DNS must not start or end with a comma (got: '$1')." ;;
+  *,,*) die "WG_DNS contains an empty entry (got: '$1')." ;;
   esac
   _dns_servers=0
   # wg-quick splits on the shell's IFS, which carries comma, space and tab.
   _dTAB="$(printf '\t')"
-  _dIFS="$IFS"; IFS=", ${_dTAB}"
+  _dIFS="$IFS"
+  IFS=", ${_dTAB}"
   # shellcheck disable=SC2086
   for _dns_entry in $_dns_list; do
     # IFS absorbs the space in ", ," and still yields an empty field.
     [ -z "$_dns_entry" ] && die "WG_DNS contains an empty entry (got: '$1')."
     case "$_dns_entry" in
-      *:*)
-        validate_ipv6 "WG_DNS" "$_dns_entry"
-        _dns_servers=$(( _dns_servers + 1 ))
-        ;;
-      *[!0-9.]*)
-        # A trailing dot is the fully qualified spelling; resolvconf keeps it.
-        _dns_dom="${_dns_entry%.}"
-        case "$_dns_dom" in
-          ''|.*|*.|*..*|-*|*-) die "WG_DNS entry '$_dns_entry' is not a valid search domain." ;;
-        esac
-        ;;
-      *)
-        validate_ipv4 "WG_DNS" "$_dns_entry"
-        _dns_servers=$(( _dns_servers + 1 ))
-        ;;
+    *:*)
+      validate_ipv6 "WG_DNS" "$_dns_entry"
+      _dns_servers=$((_dns_servers + 1))
+      ;;
+    *[!0-9.]*)
+      # A trailing dot is the fully qualified spelling; resolvconf keeps it.
+      _dns_dom="${_dns_entry%.}"
+      case "$_dns_dom" in
+      '' | .* | *. | *..* | -* | *-) die "WG_DNS entry '$_dns_entry' is not a valid search domain." ;;
+      esac
+      ;;
+    *)
+      validate_ipv4 "WG_DNS" "$_dns_entry"
+      _dns_servers=$((_dns_servers + 1))
+      ;;
     esac
   done
   IFS="$_dIFS"
@@ -331,25 +348,26 @@ validate_wg_key() {
     die "$_label must be a 44-character base64 WireGuard key (got ${#_key} characters)."
   fi
   case "$_key" in
-    *[!A-Za-z0-9+/=]*) die "$_label contains invalid characters (must be base64)." ;;
+  *[!A-Za-z0-9+/=]*) die "$_label contains invalid characters (must be base64)." ;;
   esac
   # 32 bytes encode to 43 base64 chars plus exactly one '=' pad at the end.
   case "$_key" in
-    *=) ;;
-    *) die "$_label must be a base64 WireGuard key ending in '='." ;;
+  *=) ;;
+  *) die "$_label must be a base64 WireGuard key ending in '='." ;;
   esac
   case "${_key%=}" in
-    *[!A-Za-z0-9+/]*) die "$_label has misplaced '=' padding (must be base64)." ;;
+  *[!A-Za-z0-9+/]*) die "$_label has misplaced '=' padding (must be base64)." ;;
   esac
   # 32 bytes leave the last character two unused bits, so only every fourth one fits.
   case "$_key" in
-    *[AEIMQUYcgkosw048]=) ;;
-    *) die "$_label is not a valid WireGuard key (bad final character)." ;;
+  *[AEIMQUYcgkosw048]=) ;;
+  *) die "$_label is not a valid WireGuard key (bad final character)." ;;
   esac
   # 32 zero bytes is what the kernel mixes in with no pre-shared key at all.
   case "$_key" in
-    AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=)
-      die "$_label is all zero bytes, which is the same as configuring no key at all. Generate one with 'genpsk' (or 'genkey' for a private key)." ;;
+  AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=)
+    die "$_label is all zero bytes, which is the same as configuring no key at all. Generate one with 'genpsk' (or 'genkey' for a private key)."
+    ;;
   esac
 }
 
@@ -362,42 +380,45 @@ validate_endpoint() {
   _label="$1" _ep="$2"
   validate_no_newline "$_label" "$_ep"
   # wg strips the whitespace before parsing. The trimmed value lands in _endpoint.
-  trim_spaces "$_ep"; _ep="$_trimmed"; _endpoint="$_ep"
+  trim_spaces "$_ep"
+  _ep="$_trimmed"
+  _endpoint="$_ep"
   # Named first, or the second colon of "https://" reports itself as bracketless IPv6.
   case "$_ep" in
-    *://*) die "$_label is a host and a port, not a URL (got: '$_ep')." ;;
+  *://*) die "$_label is a host and a port, not a URL (got: '$_ep')." ;;
   esac
   case "$_ep" in
-    \[*\]:*)
-      _host="${_ep#[}"; _host="${_host%%]:*}"
-      # Not ##*: - that would take "[fd00::1]:51820:99" for port 99.
-      _port="${_ep#*]:}"
-      [ -z "$_host" ] && die "$_label has empty host (got: '$_ep')."
-      # wg takes brackets around a literal IPv4 address too.
-      case "$_host" in
-        *:*) validate_ipv6 "$_label" "$_host" "$_ep" ;;
-        *[!0-9.]*) die "$_label puts brackets around a hostname; they are for a literal IPv6 address (got: '$_ep')." ;;
-        *) validate_ipv4 "$_label" "$_host" "$_ep" ;;
-      esac
-      ;;
-    *:*)
-      _rest="${_ep#*:}"
-      case "$_rest" in
-        *:*) die "$_label has multiple colons without brackets; use [address]:port for IPv6 (got: '$_ep')." ;;
-      esac
-      _host="${_ep%%:*}"
-      _port="${_ep##*:}"
-      [ -z "$_host" ] && die "$_label has empty host (got: '$_ep')."
-      case "$_host" in
-        *[!A-Za-z0-9._-]*) die "$_label has an invalid host (got: '$_ep')." ;;
-        # Digits and dots alone is a typo'd address, not a name wg-quick can resolve.
-        *[!0-9.]*) ;;
-        *) validate_ipv4 "$_label" "$_host" "$_ep" ;;
-      esac
-      ;;
-    *)
-      die "$_label must be in host:port format (got: '$_ep')."
-      ;;
+  \[*\]:*)
+    _host="${_ep#[}"
+    _host="${_host%%]:*}"
+    # Not ##*: - that would take "[fd00::1]:51820:99" for port 99.
+    _port="${_ep#*]:}"
+    [ -z "$_host" ] && die "$_label has empty host (got: '$_ep')."
+    # wg takes brackets around a literal IPv4 address too.
+    case "$_host" in
+    *:*) validate_ipv6 "$_label" "$_host" "$_ep" ;;
+    *[!0-9.]*) die "$_label puts brackets around a hostname; they are for a literal IPv6 address (got: '$_ep')." ;;
+    *) validate_ipv4 "$_label" "$_host" "$_ep" ;;
+    esac
+    ;;
+  *:*)
+    _rest="${_ep#*:}"
+    case "$_rest" in
+    *:*) die "$_label has multiple colons without brackets; use [address]:port for IPv6 (got: '$_ep')." ;;
+    esac
+    _host="${_ep%%:*}"
+    _port="${_ep##*:}"
+    [ -z "$_host" ] && die "$_label has empty host (got: '$_ep')."
+    case "$_host" in
+    *[!A-Za-z0-9._-]*) die "$_label has an invalid host (got: '$_ep')." ;;
+    # Digits and dots alone is a typo'd address, not a name wg-quick can resolve.
+    *[!0-9.]*) ;;
+    *) validate_ipv4 "$_label" "$_host" "$_ep" ;;
+    esac
+    ;;
+  *)
+    die "$_label must be in host:port format (got: '$_ep')."
+    ;;
   esac
   validate_uint "$_label port" "$_port" 1 65535 "$_ep"
 }
@@ -419,8 +440,8 @@ _unknown=""
 # shellcheck disable=SC2086
 for _uv in $_wg_vars; do
   case " $WG_KNOWN " in
-    *" $_uv "*) ;;
-    *) _unknown="${_unknown}${_unknown:+ }${_uv}" ;;
+  *" $_uv "*) ;;
+  *) _unknown="${_unknown}${_unknown:+ }${_uv}" ;;
   esac
 done
 [ -n "$_unknown" ] && warn "No such variable, ignored: ${_unknown}. The README lists every WG_* the container reads."
@@ -428,8 +449,8 @@ done
 WG_ROLE="${WG_ROLE:-}"
 [ -z "$WG_ROLE" ] && die "WG_ROLE must be 'server' or 'client'."
 case "$WG_ROLE" in
-  server|client) ;;
-  *) die "WG_ROLE must be 'server' or 'client' (got: '$WG_ROLE')." ;;
+server | client) ;;
+*) die "WG_ROLE must be 'server' or 'client' (got: '$WG_ROLE')." ;;
 esac
 
 # Resolve WG_PRIVATE_KEY from file if needed
@@ -443,9 +464,9 @@ if [ -z "${WG_PRIVATE_KEY:-}" ] && [ -n "${WG_PRIVATE_KEY_FILE:-}" ]; then
   [ -f "$WG_PRIVATE_KEY_FILE" ] || die "WG_PRIVATE_KEY_FILE does not point to an existing file. To pass the key itself use WG_PRIVATE_KEY."
   # Opened rather than asked about: access(2) raises capabilities for uid 0, so
   # test -r says yes for a file cap_drop ALL then refuses to open.
-  ( : < "$WG_PRIVATE_KEY_FILE" ) 2>/dev/null ||
+  (: <"$WG_PRIVATE_KEY_FILE") 2>/dev/null ||
     die "WG_PRIVATE_KEY_FILE exists but is not readable: '$WG_PRIVATE_KEY_FILE'. Under cap_drop ALL the container cannot read a file it does not own unless it is world-readable, and on an SELinux host it also needs a label the container may read (chcon -t container_file_t)."
-  WG_PRIVATE_KEY="$(tr -d '[:space:]' < "$WG_PRIVATE_KEY_FILE")"
+  WG_PRIVATE_KEY="$(tr -d '[:space:]' <"$WG_PRIVATE_KEY_FILE")"
   [ -z "$WG_PRIVATE_KEY" ] && die "WG_PRIVATE_KEY_FILE is empty: '$WG_PRIVATE_KEY_FILE'."
   KEY_LABEL="WG_PRIVATE_KEY_FILE"
 fi
@@ -471,24 +492,24 @@ WG_POST_DOWN="${WG_POST_DOWN:-}"
 [ -n "$WG_PORT" ] && validate_uint "WG_PORT" "$WG_PORT" 1 65535
 
 case "$WG_IFACE" in
-  *[!a-zA-Z0-9_-]*) die "WG_IFACE contains invalid characters: '$WG_IFACE'." ;;
-  # A leading dash turns the name into an option for ip, wg and wg-quick.
-  [!a-zA-Z0-9]*) die "WG_IFACE must start with a letter or a digit (got: '$WG_IFACE')." ;;
-  # `wg show interfaces` lists interfaces instead of reading one and exits 0 with none.
-  all|interfaces|default) die "WG_IFACE must not be '$WG_IFACE' - the name is reserved by wg and the kernel." ;;
+*[!a-zA-Z0-9_-]*) die "WG_IFACE contains invalid characters: '$WG_IFACE'." ;;
+# A leading dash turns the name into an option for ip, wg and wg-quick.
+[!a-zA-Z0-9]*) die "WG_IFACE must start with a letter or a digit (got: '$WG_IFACE')." ;;
+# `wg show interfaces` lists interfaces instead of reading one and exits 0 with none.
+all | interfaces | default) die "WG_IFACE must not be '$WG_IFACE' - the name is reserved by wg and the kernel." ;;
 esac
 if [ "${#WG_IFACE}" -gt 15 ]; then
   die "WG_IFACE must be at most 15 characters (got: '$WG_IFACE')."
 fi
 
-[ -n "$WG_MTU"   ] && validate_mtu   "$WG_MTU"
+[ -n "$WG_MTU" ] && validate_mtu "$WG_MTU"
 [ -n "$WG_TABLE" ] && validate_table "$WG_TABLE"
-[ -n "$WG_DNS"   ] && validate_dns   "$WG_DNS"
+[ -n "$WG_DNS" ] && validate_dns "$WG_DNS"
 
 # Hooks are arbitrary shell commands by design - only block config-line injection.
-validate_no_newline "WG_PRE_UP"    "$WG_PRE_UP"
-validate_no_newline "WG_POST_UP"   "$WG_POST_UP"
-validate_no_newline "WG_PRE_DOWN"  "$WG_PRE_DOWN"
+validate_no_newline "WG_PRE_UP" "$WG_PRE_UP"
+validate_no_newline "WG_POST_UP" "$WG_POST_UP"
+validate_no_newline "WG_PRE_DOWN" "$WG_PRE_DOWN"
 validate_no_newline "WG_POST_DOWN" "$WG_POST_DOWN"
 
 # --- Role-specific variables ---
@@ -522,10 +543,10 @@ else
   WG_ALLOWED_IPS="${WG_ALLOWED_IPS:-10.77.0.1/32}"
   WG_KEEPALIVE="${WG_KEEPALIVE:-25}"
 
-  [ -z "$WG_SERVER_PUBKEY" ]   && die "WG_SERVER_PUBKEY is not set."
+  [ -z "$WG_SERVER_PUBKEY" ] && die "WG_SERVER_PUBKEY is not set."
   validate_wg_key "WG_SERVER_PUBKEY" "$WG_SERVER_PUBKEY"
   # genkey prints both halves at once, and unchecked this looks like a dead server.
-  [ "$WG_SERVER_PUBKEY" = "$WG_PUBLIC_KEY" ] && \
+  [ "$WG_SERVER_PUBKEY" = "$WG_PUBLIC_KEY" ] &&
     die "WG_SERVER_PUBKEY is this client's own public key, not the server's."
   [ -z "$WG_SERVER_ENDPOINT" ] && die "WG_SERVER_ENDPOINT is not set (e.g. vpn.example.com:51820)."
   validate_endpoint "WG_SERVER_ENDPOINT" "$WG_SERVER_ENDPOINT"
@@ -534,7 +555,8 @@ else
   validate_keepalive "WG_KEEPALIVE" "$WG_KEEPALIVE"
   MAX_KEEPALIVE="$WG_KEEPALIVE"
   validate_cidr_list "WG_ALLOWED_IPS" "$WG_ALLOWED_IPS"
-  _rIFS="$IFS"; IFS=','
+  _rIFS="$IFS"
+  IFS=','
   # shellcheck disable=SC2086
   for _net in $WG_ALLOWED_IPS; do
     trim_spaces "$_net"
@@ -548,9 +570,9 @@ else
   PSK_LABEL="WG_PSK"
   if [ -z "${WG_PSK:-}" ] && [ -n "${WG_PSK_FILE:-}" ]; then
     [ -f "$WG_PSK_FILE" ] || die "WG_PSK_FILE does not point to an existing file. To pass the key itself use WG_PSK."
-    ( : < "$WG_PSK_FILE" ) 2>/dev/null ||
+    (: <"$WG_PSK_FILE") 2>/dev/null ||
       die "WG_PSK_FILE exists but is not readable: '$WG_PSK_FILE'. Under cap_drop ALL the container cannot read a file it does not own unless it is world-readable, and on an SELinux host it also needs a label the container may read (chcon -t container_file_t)."
-    WG_PSK="$(tr -d '[:space:]' < "$WG_PSK_FILE")"
+    WG_PSK="$(tr -d '[:space:]' <"$WG_PSK_FILE")"
     [ -z "$WG_PSK" ] && die "WG_PSK_FILE is empty: '$WG_PSK_FILE'."
     PSK_LABEL="WG_PSK_FILE"
   fi
@@ -567,7 +589,8 @@ validate_cidr_list "WG_ADDRESS" "$WG_ADDRESS" 1
 # The default is the server's address in 10.77.0.0/24, so a client on that range is fine.
 if [ "$WG_ROLE" = "client" ] && [ -z "$_allowed_set" ]; then
   _reaches=0
-  _dfIFS="$IFS"; IFS=','
+  _dfIFS="$IFS"
+  IFS=','
   # shellcheck disable=SC2086
   for _net in $WG_ADDRESS; do
     trim_spaces "$_net"
@@ -582,14 +605,17 @@ if [ "$WG_ROLE" = "client" ] && [ -z "$_allowed_set" ]; then
 fi
 
 # The kernel installs an IPv6 default route the moment a /0 address is added.
-_aIFS="$IFS"; IFS=','
+_aIFS="$IFS"
+IFS=','
 # shellcheck disable=SC2086
 for _net in $WG_ADDRESS; do
   trim_spaces "$_net"
   case "${_trimmed#*/}" in
-    0) IFS="$_aIFS"
-       warn "WG_ADDRESS entry '${_trimmed}' has prefix 0. That is the whole address space, and for IPv6 the kernel turns it into a default route on ${WG_IFACE} as soon as the address is added. WG_ALLOWED_IPS is where a full tunnel is configured."
-       IFS=',' ;;
+  0)
+    IFS="$_aIFS"
+    warn "WG_ADDRESS entry '${_trimmed}' has prefix 0. That is the whole address space, and for IPv6 the kernel turns it into a default route on ${WG_IFACE} as soon as the address is added. WG_ALLOWED_IPS is where a full tunnel is configured."
+    IFS=','
+    ;;
   esac
 done
 IFS="$_aIFS"
@@ -609,17 +635,20 @@ release_claim() {
 mkdir -p /run 2>/dev/null || true
 _tries=0
 while [ "$_tries" -lt 3 ]; do
-  _tries=$(( _tries + 1 ))
-  if ( set -C; printf '%s\n' "$$" > "$RUNFILE" ) 2>/dev/null; then
+  _tries=$((_tries + 1))
+  if (
+    set -C
+    printf '%s\n' "$$" >"$RUNFILE"
+  ) 2>/dev/null; then
     RUNFILE_OWNED=1
     break
   fi
   [ -f "$RUNFILE" ] || break
   _owner="$(cat "$RUNFILE" 2>/dev/null || true)"
-  case "$_owner" in ''|*[!0-9]*) _owner="" ;; esac
+  case "$_owner" in '' | *[!0-9]*) _owner="" ;; esac
   # A SIGKILLed container leaves a runfile naming a PID that is gone or reused.
   if [ -n "$_owner" ] && [ "$_owner" != "$$" ] && kill -0 "$_owner" 2>/dev/null &&
-     tr '\0' ' ' < "/proc/${_owner}/cmdline" 2>/dev/null | grep -q 'entrypoint\.sh'; then
+    tr '\0' ' ' <"/proc/${_owner}/cmdline" 2>/dev/null | grep -q 'entrypoint\.sh'; then
     die "Interface ${WG_IFACE} is already owned by process ${_owner} in this container."
   fi
   rm -f "$RUNFILE" 2>/dev/null || true
@@ -648,20 +677,20 @@ commit_config() {
 _nl='
 '
 _cfg=""
-cfg_add()   { _cfg="${_cfg}$1${_nl}"; }
+cfg_add() { _cfg="${_cfg}$1${_nl}"; }
 cfg_iface() { cfg_add "$(printf '%-11s= %s' "$1" "$2")"; }
-cfg_peer()  { cfg_add "$(printf '%-20s= %s' "$1" "$2")"; }
+cfg_peer() { cfg_add "$(printf '%-20s= %s' "$1" "$2")"; }
 
 cfg_add '[Interface]'
-cfg_iface Address    "$WG_ADDRESS"
+cfg_iface Address "$WG_ADDRESS"
 [ -n "$WG_PORT" ] && cfg_iface ListenPort "$WG_PORT"
 cfg_iface PrivateKey "$WG_PRIVATE_KEY"
-[ -n "$WG_DNS"       ] && cfg_iface DNS      "$WG_DNS"
-[ -n "$WG_MTU"       ] && cfg_iface MTU      "$WG_MTU"
-[ -n "$WG_TABLE"     ] && cfg_iface Table    "$WG_TABLE"
-[ -n "$WG_PRE_UP"    ] && cfg_iface PreUp    "$WG_PRE_UP"
-[ -n "$WG_POST_UP"   ] && cfg_iface PostUp   "$WG_POST_UP"
-[ -n "$WG_PRE_DOWN"  ] && cfg_iface PreDown  "$WG_PRE_DOWN"
+[ -n "$WG_DNS" ] && cfg_iface DNS "$WG_DNS"
+[ -n "$WG_MTU" ] && cfg_iface MTU "$WG_MTU"
+[ -n "$WG_TABLE" ] && cfg_iface Table "$WG_TABLE"
+[ -n "$WG_PRE_UP" ] && cfg_iface PreUp "$WG_PRE_UP"
+[ -n "$WG_POST_UP" ] && cfg_iface PostUp "$WG_POST_UP"
+[ -n "$WG_PRE_DOWN" ] && cfg_iface PreDown "$WG_PRE_DOWN"
 [ -n "$WG_POST_DOWN" ] && cfg_iface PostDown "$WG_POST_DOWN"
 
 unset WG_PRIVATE_KEY
@@ -677,21 +706,21 @@ if [ "$WG_ROLE" = "server" ]; then
     _rest="${_var#WG_PEER_}"
     # Without a separator "${_rest#*_}" hands back the whole name.
     case "$_rest" in
-      *_*) ;;
-      *) die "Unknown peer variable '${_var}'. Expected WG_PEER_<ID>_<ATTR> with ATTR one of: ${PEER_ATTRS}." ;;
+    *_*) ;;
+    *) die "Unknown peer variable '${_var}'. Expected WG_PEER_<ID>_<ATTR> with ATTR one of: ${PEER_ATTRS}." ;;
     esac
     _id="${_rest%%_*}"
     _attr="${_rest#*_}"
     case " $PEER_ATTRS " in
-      *" $_attr "*) ;;
-      *) die "Unknown peer variable '${_var}'. Expected WG_PEER_<ID>_<ATTR> with ATTR one of: ${PEER_ATTRS}." ;;
+    *" $_attr "*) ;;
+    *) die "Unknown peer variable '${_var}'. Expected WG_PEER_<ID>_<ATTR> with ATTR one of: ${PEER_ATTRS}." ;;
     esac
     case "$_id" in
-      ''|*[!A-Z0-9]*) die "Invalid peer ID in '${_var}' - peer IDs must be uppercase alphanumeric (e.g. WG_PEER_NODE1_PUBKEY)." ;;
+    '' | *[!A-Z0-9]*) die "Invalid peer ID in '${_var}' - peer IDs must be uppercase alphanumeric (e.g. WG_PEER_NODE1_PUBKEY)." ;;
     esac
     case " $peer_ids " in
-      *" $_id "*) ;;
-      *) peer_ids="${peer_ids}${peer_ids:+ }${_id}" ;;
+    *" $_id "*) ;;
+    *) peer_ids="${peer_ids}${peer_ids:+ }${_id}" ;;
     esac
   done
   # shellcheck disable=SC2086
@@ -704,10 +733,12 @@ if [ "$WG_ROLE" = "server" ]; then
   seen_networks=""
   # normalized|written pairs: the comparison needs one form, the message the other.
   own_addresses=""
-  _aIFS="$IFS"; IFS=','
+  _aIFS="$IFS"
+  IFS=','
   # shellcheck disable=SC2086
   for _net in $WG_ADDRESS; do
-    trim_spaces "$_net"; _net="${_trimmed%%/*}"
+    trim_spaces "$_net"
+    _net="${_trimmed%%/*}"
     normalize_cidr "$_net"
     own_addresses="${own_addresses} ${_norm}|${_net}"
   done
@@ -726,19 +757,22 @@ if [ "$WG_ROLE" = "server" ]; then
     validate_cidr_list "WG_PEER_${id}_ALLOWED_IPS" "$peer_allowed"
 
     # wg merges peers that share a key, and a repeated prefix goes to the last claimant.
-    [ "$peer_pubkey" = "$WG_PUBLIC_KEY" ] && \
+    [ "$peer_pubkey" = "$WG_PUBLIC_KEY" ] &&
       die "WG_PEER_${id}_PUBKEY is this interface's own public key, not a peer's."
     case " $seen_pubkeys " in
-      *" $peer_pubkey "*) die "WG_PEER_${id}_PUBKEY is already used by another peer. Every peer needs its own key pair." ;;
+    *" $peer_pubkey "*) die "WG_PEER_${id}_PUBKEY is already used by another peer. Every peer needs its own key pair." ;;
     esac
     seen_pubkeys="${seen_pubkeys} ${peer_pubkey}"
 
-    _pIFS="$IFS"; IFS=','
+    _pIFS="$IFS"
+    IFS=','
     # shellcheck disable=SC2086
     for _net in $peer_allowed; do
-      trim_spaces "$_net"; _net="$_trimmed"
+      trim_spaces "$_net"
+      _net="$_trimmed"
       # Keyed by the network, but differing prefix lengths stay distinct.
-      network_key "$_net"; _net_key="$_norm"
+      network_key "$_net"
+      _net_key="$_norm"
       # Tagged with the claiming peer: one peer repeating a route is not a conflict.
       _owner=""
       IFS="$_pIFS"
@@ -751,14 +785,18 @@ if [ "$WG_ROLE" = "server" ]; then
       if [ "$_owner" = "$id" ]; then
         warn "WG_PEER_${id}_ALLOWED_IPS entry '${_net}' is the route ${_net_key} an earlier entry in the same list already covers; wg keeps one of them."
       elif [ -n "$_owner" ]; then
-        IFS="$_pIFS"; die "WG_PEER_${id}_ALLOWED_IPS entry '${_net}' is already assigned to peer ${_owner} (both cover ${_net_key})."
+        IFS="$_pIFS"
+        die "WG_PEER_${id}_ALLOWED_IPS entry '${_net}' is already assigned to peer ${_owner} (both cover ${_net_key})."
       fi
       # Only at full prefix length is the entry the address itself.
       case "$_net_key" in *:*) _full=128 ;; *) _full=32 ;; esac
       if [ "${_net_key#*/}" = "$_full" ]; then
         normalize_cidr "${_net%%/*}"
         case " $own_addresses " in
-          *" ${_norm}|"*) IFS="$_pIFS"; die "WG_PEER_${id}_ALLOWED_IPS entry '${_net}' is this interface's own address from WG_ADDRESS." ;;
+        *" ${_norm}|"*)
+          IFS="$_pIFS"
+          die "WG_PEER_${id}_ALLOWED_IPS entry '${_net}' is this interface's own address from WG_ADDRESS."
+          ;;
         esac
       fi
       # 0.0.0.0/0 on a peer is deliberate, so this warns rather than refuses.
@@ -784,9 +822,9 @@ if [ "$WG_ROLE" = "server" ]; then
     fi
     if [ -z "$peer_psk" ] && [ -n "$peer_psk_file" ]; then
       [ -f "$peer_psk_file" ] || die "WG_PEER_${id}_PSK_FILE does not point to an existing file. To pass the key itself use WG_PEER_${id}_PSK."
-      ( : < "$peer_psk_file" ) 2>/dev/null ||
+      (: <"$peer_psk_file") 2>/dev/null ||
         die "WG_PEER_${id}_PSK_FILE exists but is not readable: '$peer_psk_file'. Under cap_drop ALL the container cannot read a file it does not own unless it is world-readable, and on an SELinux host it also needs a label the container may read (chcon -t container_file_t)."
-      peer_psk="$(tr -d '[:space:]' < "$peer_psk_file")"
+      peer_psk="$(tr -d '[:space:]' <"$peer_psk_file")"
       [ -z "$peer_psk" ] && die "WG_PEER_${id}_PSK_FILE is empty: '$peer_psk_file'."
       _peer_psk_label="WG_PEER_${id}_PSK_FILE"
     fi
@@ -806,15 +844,15 @@ if [ "$WG_ROLE" = "server" ]; then
 
     cfg_add ''
     cfg_add '[Peer]'
-    cfg_peer PublicKey  "$peer_pubkey"
+    cfg_peer PublicKey "$peer_pubkey"
     cfg_peer AllowedIPs "$peer_allowed"
-    [ -n "$peer_psk"       ] && cfg_peer PresharedKey        "$peer_psk"
-    [ -n "$peer_endpoint"  ] && cfg_peer Endpoint            "$peer_endpoint"
+    [ -n "$peer_psk" ] && cfg_peer PresharedKey "$peer_psk"
+    [ -n "$peer_endpoint" ] && cfg_peer Endpoint "$peer_endpoint"
     [ -n "$peer_keepalive" ] && cfg_peer PersistentKeepalive "$peer_keepalive"
     unset peer_psk peer_psk_file
     unset "WG_PEER_${id}_PSK" "WG_PEER_${id}_PSK_FILE" 2>/dev/null || true
 
-    peer_count=$(( peer_count + 1 ))
+    peer_count=$((peer_count + 1))
   done
 
   log "Configured ${peer_count} peer(s)."
@@ -822,9 +860,9 @@ if [ "$WG_ROLE" = "server" ]; then
 else
   cfg_add ''
   cfg_add '[Peer]'
-  cfg_peer PublicKey           "$WG_SERVER_PUBKEY"
-  cfg_peer AllowedIPs          "$WG_ALLOWED_IPS"
-  cfg_peer Endpoint            "$WG_SERVER_ENDPOINT"
+  cfg_peer PublicKey "$WG_SERVER_PUBKEY"
+  cfg_peer AllowedIPs "$WG_ALLOWED_IPS"
+  cfg_peer Endpoint "$WG_SERVER_ENDPOINT"
   cfg_peer PersistentKeepalive "$WG_KEEPALIVE"
   [ -n "${WG_PSK:-}" ] && cfg_peer PresharedKey "$WG_PSK"
   unset WG_PSK WG_PSK_FILE
@@ -832,12 +870,12 @@ fi
 
 # Neither auto nor off takes wg-quick's plain branch: no fwmark, no ip rule.
 case "$WG_TABLE" in
-  ''|auto|off) ;;
-  *)
-    if [ "$_default_route" = "1" ]; then
-      warn "WG_TABLE is ${WG_TABLE} and an AllowedIPs entry covers the whole address space. wg-quick puts that route in table ${WG_TABLE} and adds no ip rule pointing at it, so nothing will use it. Leave WG_TABLE unset for a full tunnel, or add the rule yourself from a hook."
-    fi
-    ;;
+'' | auto | off) ;;
+*)
+  if [ "$_default_route" = "1" ]; then
+    warn "WG_TABLE is ${WG_TABLE} and an AllowedIPs entry covers the whole address space. wg-quick puts that route in table ${WG_TABLE} and adds no ip rule pointing at it, so nothing will use it. Leave WG_TABLE unset for a full tunnel, or add the rule yourself from a hook."
+  fi
+  ;;
 esac
 
 # --- Write WireGuard config ---
@@ -846,7 +884,10 @@ umask 077
 mkdir -p /etc/wireguard
 # Unlinked first, then created with `set -C`: a plain truncate follows a symlink.
 rm -f "$CFG" 2>/dev/null || die "Could not replace ${CFG}."
-( set -C; printf '%s' "$_cfg" > "$CFG" ) 2>/dev/null ||
+(
+  set -C
+  printf '%s' "$_cfg" >"$CFG"
+) 2>/dev/null ||
   die "Could not create ${CFG}. A bind-mounted /etc/wireguard has to be writable by the container, and on an SELinux host it also needs a label the container may write (add :z to the mount)."
 unset _cfg
 
@@ -872,22 +913,22 @@ cleanup() {
     # Wider than the reclaim at startup: an empty answer means it went away under us.
     _live_key="$(wg show "$WG_IFACE" public-key 2>/dev/null || true)"
     case "$_live_key" in
-      ''|'(none)'|"$WG_PUBLIC_KEY")
-        # Replayed because a PreDown hook is the usual reason and wg-quick names it.
-        if ! _down_out="$(wg-quick down "$WG_IFACE" 2>&1)"; then
-          # The device decides the wording; IFACE_UP is a latch that is never cleared.
-          if ip link show dev "$WG_IFACE" >/dev/null 2>&1; then
-            warn "wg-quick down ${WG_IFACE} failed and the interface is still there."
-            [ -n "$_down_out" ] && printf '%s\n' "$_down_out" >&2
-          elif [ "$IFACE_UP" = "1" ]; then
-            warn "wg-quick down ${WG_IFACE} failed, but ${WG_IFACE} is already gone; a PostDown hook may not have run."
-            [ -n "$_down_out" ] && printf '%s\n' "$_down_out" >&2
-          fi
+    '' | '(none)' | "$WG_PUBLIC_KEY")
+      # Replayed because a PreDown hook is the usual reason and wg-quick names it.
+      if ! _down_out="$(wg-quick down "$WG_IFACE" 2>&1)"; then
+        # The device decides the wording; IFACE_UP is a latch that is never cleared.
+        if ip link show dev "$WG_IFACE" >/dev/null 2>&1; then
+          warn "wg-quick down ${WG_IFACE} failed and the interface is still there."
+          [ -n "$_down_out" ] && printf '%s\n' "$_down_out" >&2
+        elif [ "$IFACE_UP" = "1" ]; then
+          warn "wg-quick down ${WG_IFACE} failed, but ${WG_IFACE} is already gone; a PostDown hook may not have run."
+          [ -n "$_down_out" ] && printf '%s\n' "$_down_out" >&2
         fi
-        ;;
-      *)
-        warn "Interface ${WG_IFACE} carries another public key now; leaving it to whoever took it over."
-        ;;
+      fi
+      ;;
+    *)
+      warn "Interface ${WG_IFACE} carries another public key now; leaving it to whoever took it over."
+      ;;
     esac
   fi
   # Only once the interface is gone, or a second entrypoint reclaims a live tunnel.
@@ -896,26 +937,29 @@ cleanup() {
   ip link show dev "$WG_IFACE" >/dev/null 2>&1 || rm -f "$CFG"
 }
 # A returning handler would resume the startup sequence.
-on_signal() { cleanup; exit "$1"; }
+on_signal() {
+  cleanup
+  exit "$1"
+}
 
 # The interface survives a SIGKILLed container. Late, because a leftover carries traffic.
 if ip link show dev "$WG_IFACE" >/dev/null 2>&1; then
   # '(none)' is a device wg-quick created and never configured; empty is not ours.
   _left_key="$(wg show "$WG_IFACE" public-key 2>/dev/null || true)"
   case "$_left_key" in
-    '(none)'|"$WG_PUBLIC_KEY")
-      warn "Interface ${WG_IFACE} is a leftover from an earlier run; removing it."
-      # Not in the other arm: wg-quick down refuses outright without a config file.
-      commit_config
-      # wg-quick first: `ip link del` strands the policy rules and the nft table.
-      wg-quick down "$WG_IFACE" >/dev/null 2>&1 || true
-      if ip link show dev "$WG_IFACE" >/dev/null 2>&1; then
-        ip link del "$WG_IFACE" || die "Interface ${WG_IFACE} is a leftover but could not be removed."
-      fi
-      ;;
-    *)
-      die "Interface ${WG_IFACE} already exists and belongs to something else. Pick a free name via WG_IFACE, or remove it with 'ip link del ${WG_IFACE}' on the host if it is a leftover of yours."
-      ;;
+  '(none)' | "$WG_PUBLIC_KEY")
+    warn "Interface ${WG_IFACE} is a leftover from an earlier run; removing it."
+    # Not in the other arm: wg-quick down refuses outright without a config file.
+    commit_config
+    # wg-quick first: `ip link del` strands the policy rules and the nft table.
+    wg-quick down "$WG_IFACE" >/dev/null 2>&1 || true
+    if ip link show dev "$WG_IFACE" >/dev/null 2>&1; then
+      ip link del "$WG_IFACE" || die "Interface ${WG_IFACE} is a leftover but could not be removed."
+    fi
+    ;;
+  *)
+    die "Interface ${WG_IFACE} already exists and belongs to something else. Pick a free name via WG_IFACE, or remove it with 'ip link del ${WG_IFACE}' on the host if it is a leftover of yours."
+    ;;
   esac
 fi
 commit_config
@@ -931,7 +975,7 @@ if [ -n "$WG_DNS" ]; then
   # openresolv refuses a resolv.conf without its marker; Docker writes its own.
   if ! head -n 1 /etc/resolv.conf 2>/dev/null | grep -q '^# Generated by resolvconf$'; then
     _resolv="$(cat /etc/resolv.conf 2>/dev/null || true)"
-    printf '# Generated by resolvconf\n%s\n' "$_resolv" > /etc/resolv.conf ||
+    printf '# Generated by resolvconf\n%s\n' "$_resolv" >/etc/resolv.conf ||
       die "WG_DNS is set, but /etc/resolv.conf is not writable, so wg-quick cannot apply it."
   fi
 fi
@@ -957,7 +1001,7 @@ if [ "$WG_ROLE" = "client" ]; then
       log "Peer handshake established - tunnel is live."
       break
     fi
-    _attempts=$(( _attempts + 1 ))
+    _attempts=$((_attempts + 1))
     sleep 1
   done
   [ "$_attempts" -eq 15 ] && warn "No peer handshake after 15s. Tunnel may not be fully connected yet."
@@ -969,7 +1013,7 @@ monitor_connection() {
   _gone=0
   # Same window as the Dockerfile healthcheck: a handshake is renewed past 120s.
   _window=185
-  [ "$MAX_KEEPALIVE" -gt 60 ] && _window=$(( MAX_KEEPALIVE + 125 ))
+  [ "$MAX_KEEPALIVE" -gt 60 ] && _window=$((MAX_KEEPALIVE + 125))
   while sleep 30; do
     _now="$(date +%s)"
     if ! _hs_data="$(wg show "$WG_IFACE" latest-handshakes 2>/dev/null)"; then
@@ -999,9 +1043,9 @@ monitor_connection() {
       log "Peer status: ${_connected}/${_total} peer(s) with recent handshake."
     elif [ "$_cur" != "$_state" ]; then
       case "$_cur" in
-        connected)    log  "All peers connected (${_connected}/${_total})." ;;
-        partial)      warn "Partial connectivity (${_connected}/${_total} peers with recent handshake)." ;;
-        disconnected) warn "All peers disconnected (no handshake within ${_window}s)." ;;
+      connected) log "All peers connected (${_connected}/${_total})." ;;
+      partial) warn "Partial connectivity (${_connected}/${_total} peers with recent handshake)." ;;
+      disconnected) warn "All peers disconnected (no handshake within ${_window}s)." ;;
       esac
     fi
     _state="$_cur"

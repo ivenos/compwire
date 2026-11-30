@@ -8,6 +8,7 @@
   "commitMessageAction": "update",
   "minimumReleaseAge": "3 days",
   "minimumReleaseAgeBehaviour": "timestamp-optional",
+  "automerge": true,
   "platformAutomerge": false,
   "automergeStrategy": "squash",
   "rebaseWhen": "behind-base-branch",
@@ -19,6 +20,10 @@
   },
   "packageRules": [
     {
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    },
+    {
       "matchManagers": ["github-actions"],
       "groupName": "GitHub Actions",
       "commitMessagePrefix": "ci:",
@@ -29,17 +34,19 @@
       "description": "Test tools reach no user, so they get no changelog line.",
       "matchFileNames": ["tests/**"],
       "commitMessagePrefix": "ci:",
+      "automerge": true,
       "postUpgradeTasks": { "commands": [] }
     },
     {
-      "matchDepTypes": ["devDependencies"],
+      "matchDepTypes": ["devDependencies", "dependency-groups", "dev-dependencies"],
       "commitMessagePrefix": "ci:",
+      "automerge": true,
       "postUpgradeTasks": { "commands": [] }
     },
     {
-      "description": "Runs on releases only, so no pull request check covers it.",
-      "matchPackageNames": ["softprops/action-gh-release"],
-      "groupName": "release action",
+      "description": "Only a release runs these actions, so a broken bump shows up too late.",
+      "matchPackageNames": ["actions/attest", "peter-evans/dockerhub-description", "softprops/action-gh-release"],
+      "groupName": "release actions",
       "automerge": false
     },
     {
@@ -48,12 +55,17 @@
     },
     {
       "matchManagers": ["dockerfile"],
-      "matchUpdateTypes": ["patch"],
-      "automerge": true
+      "matchFileNames": ["!tests/**"],
+      "matchUpdateTypes": ["minor"],
+      "automerge": false
     },
     {
       "matchPackageNames": ["ivenos/compwire"],
       "enabled": false
+    },
+    {
+      "matchUpdateTypes": ["replacement"],
+      "automerge": false
     }
   ]
 }
