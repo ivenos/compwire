@@ -6,9 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-07
+
 ### Changed
 
-- alpine 3.24.4 -> 3.25.0
+- alpine 3.24.4 -> 3.25.0 ([#9])
 
 ### Added
 
@@ -18,7 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- alpine 3.24.3 -> 3.24.4 (#6)
+- alpine 3.24.3 -> 3.24.4 ([#6])
 
 ## [1.0.2] - 2026-10-24
 
@@ -108,7 +110,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- alpine 3.23 -> 3.24 (#4)
+- alpine 3.23 -> 3.24 ([#4])
 
 ## [0.1.2] - 2026-05-19
 
@@ -127,7 +129,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- The image is on Docker Hub as well (#1).
+- The image is on Docker Hub as well ([#1]).
 
 ## [0.1.0] - 2026-05-14
 
@@ -140,7 +142,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A healthcheck, and a log line when a peer connects or drops.
 - Examples for a basic setup, several clients, a full tunnel and an IPv6 endpoint.
 
-[Unreleased]: https://github.com/ivenos/compwire/compare/v1.0.3...HEAD
+[Unreleased]: https://github.com/ivenos/compwire/compare/v1.0.4...HEAD
+[1.0.4]: https://github.com/ivenos/compwire/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/ivenos/compwire/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/ivenos/compwire/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/ivenos/compwire/compare/v1.0.0...v1.0.1
@@ -150,3 +153,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 [0.1.2]: https://github.com/ivenos/compwire/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/ivenos/compwire/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ivenos/compwire/releases/tag/v0.1.0
+[#9]: https://github.com/ivenos/compwire/issues/9
+[#6]: https://github.com/ivenos/compwire/issues/6
+[#4]: https://github.com/ivenos/compwire/issues/4
+[#1]: https://github.com/ivenos/compwire/issues/1
