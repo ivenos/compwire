@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- alpine 3.24.4 -> 3.25.0
+
 ### Added
 
 - Images list their packages and carry a signed record of their build.
