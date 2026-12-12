@@ -81,7 +81,7 @@ scenario_start() {
   _CONTAINERS=""
   # Claimed only once it exists, or a failed create lets the EXIT trap delete
   # somebody else's network.
-  docker network create "$@" "$_net_name" >/dev/null
+  docker network create "$@" "$_net_name" >/dev/null || return
   _NET="$_net_name"
 }
 
@@ -90,7 +90,9 @@ scenario_start() {
 scenario_run() {
   _name="$1"
   shift
-  docker run -d --label "$RUN_LABEL" --name "$_name" "$@"
+  # Docker's embedded DNS binds a random UDP port from the ephemeral range, which includes 51820.
+  docker run -d --label "$RUN_LABEL" --name "$_name" \
+    --sysctl net.ipv4.ip_local_reserved_ports=51820 "$@"
   _CONTAINERS="${_CONTAINERS:+$_CONTAINERS }$_name"
 }
 
