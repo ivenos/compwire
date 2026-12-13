@@ -144,7 +144,7 @@ Fixed
 - Run the Release workflow with the new version, such as `1.5.0`. It runs the tests, turns `Unreleased` into that version, tags the commit, publishes the image and builds a draft release with the notes from `CHANGELOG.md`.
 - A prerelease such as `2.0.0-beta.1` or `2.0.0-rc.1` tags the commit without a section of its own. Its notes come from `Unreleased`, which the next release turns into its version.
 - A tag pushed by hand builds the draft too, from the section of its version.
-- A merged Alpine patch is released on its own as the next patch version, without a draft. If `Unreleased` lists more than dependencies, it waits for the next release.
+- A merged Alpine update is released on its own as the next patch version, without a draft. If `Unreleased` lists more than dependencies, it waits for the next release.
 - Every release and every tag pushed by hand publishes the image to GHCR and Docker Hub, for amd64 and arm64. A release moves `latest`, a prerelease such as `v2.0.0-rc.1` does not. Commits on `main` publish `dev`.
 - Every image carries an SBOM and a build provenance signed by GitHub.
 - A release updates the description on Docker Hub. The Docker Hub workflow updates it in between.
@@ -154,7 +154,7 @@ Fixed
 ### Dependencies
 
 - Alpine carries its full version, such as `3.24.3`, so Renovate sees every patch and merges it on its own.
-- [Renovate](https://docs.renovatebot.com/) opens the bumps and the fixes for known vulnerabilities. [Dependabot](https://docs.github.com/en/code-security/dependabot) stays off.
+- [Renovate](https://docs.renovatebot.com/) opens the bumps. [Dependabot](https://docs.github.com/en/code-security/dependabot) stays off.
 - Renovate merges every update on its own once CI passes, except for these, which the maintainer merges:
   - major updates, other than those of [GitHub Actions](https://docs.github.com/en/actions) and of tools that only build or test
   - updates of the base image, other than patches

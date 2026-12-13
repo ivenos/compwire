@@ -64,6 +64,8 @@ services:
 
 Start both with `docker compose up -d`. The [examples](examples) cover several clients, a full tunnel, an IPv6 endpoint and Docker secrets.
 
+`docker compose down` takes the tunnel down. A killed container (`docker rm -f`, `docker kill`) leaves its interface on the host, and it keeps answering peers until the next start takes it over or `ip link del dev wg0` removes it.
+
 ## Environment variables
 
 ### Both roles
@@ -112,10 +114,11 @@ Hook commands run as root inside the container. `%i` stands for the interface na
 
 ## Routing through the server
 
-A full tunnel and traffic between clients both need IP forwarding on the server host:
+A full tunnel and traffic between clients both need IP forwarding on the server host, the second line only with IPv6 addresses in the tunnel:
 
 ```sh
 sysctl -w net.ipv4.ip_forward=1
+sysctl -w net.ipv6.conf.all.forwarding=1
 ```
 
 A full-tunnel client also needs this on its own host:

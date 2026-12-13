@@ -954,11 +954,11 @@ if ip link show dev "$WG_IFACE" >/dev/null 2>&1; then
     # wg-quick first: `ip link del` strands the policy rules and the nft table.
     wg-quick down "$WG_IFACE" >/dev/null 2>&1 || true
     if ip link show dev "$WG_IFACE" >/dev/null 2>&1; then
-      ip link del "$WG_IFACE" || die "Interface ${WG_IFACE} is a leftover but could not be removed."
+      ip link del dev "$WG_IFACE" || die "Interface ${WG_IFACE} is a leftover but could not be removed."
     fi
     ;;
   *)
-    die "Interface ${WG_IFACE} already exists and belongs to something else. Pick a free name via WG_IFACE, or remove it with 'ip link del ${WG_IFACE}' on the host if it is a leftover of yours."
+    die "Interface ${WG_IFACE} already exists and belongs to something else. Pick a free name via WG_IFACE, or remove it with 'ip link del dev ${WG_IFACE}' on the host if it is a leftover of yours."
     ;;
   esac
 fi

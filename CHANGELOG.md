@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- A leftover interface with a name that `ip` reads as a keyword, such as `up`, could not be removed.
+
 ## [1.0.4] - 2026-12-07
 
 ### Changed

@@ -1851,7 +1851,7 @@ if [ "$(head -n 1 "$WGQ_LOG" 2>/dev/null)" = "down wg0" ]; then
 else
   fail "The reclaim did not start with wg-quick down (log: $(tr '\n' '/' <"$WGQ_LOG" 2>/dev/null))"
 fi
-assert_stdout_contains "The device itself is removed too" "MOCK ip link del wg0"
+assert_stdout_contains "The device itself is removed too" "MOCK ip link del dev wg0"
 cleanup_mock_env
 
 echo ""
@@ -1860,7 +1860,7 @@ setup_mock_env
 EXPECT_PUB="$(printf '%s' "$K_PRIV" | "$MOCK_BIN/wg" pubkey)"
 run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" MOCK_IFACE_EXISTS=1 \
   "MOCK_IFACE_PUBKEY=$EXPECT_PUB" MOCK_WGQUICK_DOWNFAIL=1 || true
-assert_stdout_contains "The fallback deletes the device" "MOCK ip link del wg0"
+assert_stdout_contains "The fallback deletes the device" "MOCK ip link del dev wg0"
 cleanup_mock_env
 
 echo ""
@@ -2568,6 +2568,11 @@ for _bad in 10.256.0.1 10.0.256.1 10.01.0.1 10.0.01.1; do
     ok "$_bad is refused"
   fi
 done
+if run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" WG_ADDRESS=::ffff:10.0.0.256/128; then
+  fail "An out-of-range octet in an embedded IPv4 tail should be refused"
+else
+  ok "An out-of-range octet in an embedded IPv4 tail is refused"
+fi
 cleanup_mock_env
 
 echo ""
@@ -2850,6 +2855,10 @@ run_entrypoint WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" "WG_SERVER_PUBKEY=$K_SRVP
   "WG_SERVER_ENDPOINT= vpn.example.com:51820 " || true
 assert_contains "A padded endpoint is accepted and trimmed" \
   "Endpoint            = vpn.example.com:51820" "$CONFIG_FILE"
+run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" "WG_PEER_A_PUBKEY=$K_BERLIN" \
+  WG_PEER_A_ALLOWED_IPS=10.77.0.2/32 "WG_PEER_A_ENDPOINT= vpn.example.com:51820 " || true
+assert_contains "A padded peer endpoint is trimmed too" \
+  "Endpoint            = vpn.example.com:51820" "$CONFIG_FILE"
 if run_entrypoint WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" "WG_SERVER_PUBKEY=$K_SRVPUB" \
   WG_SERVER_ENDPOINT=https://vpn.example.com:51820; then
   fail "A URL should be refused"
@@ -2870,6 +2879,9 @@ else
   ok "A trailing newline in a hook is refused"
 fi
 assert_stdout_contains "The YAML block scalar is named" "use '>-' or '|-'"
+run_entrypoint WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" "WG_SERVER_PUBKEY=$K_SRVPUB" 'WG_SERVER_ENDPOINT=vpn.example.com:51820
+' || true
+assert_stdout_contains "An endpoint gets the same hint" "WG_SERVER_ENDPOINT must not contain newline characters"
 cleanup_mock_env
 
 echo ""
@@ -2949,6 +2961,11 @@ else
   ok "A semicolon in WG_DNS is refused"
 fi
 assert_stdout_contains "The DNS charset is named" "WG_DNS contains invalid characters"
+if run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" WG_DNS=1.1.1.1,corp/local; then
+  fail "A slash in WG_DNS should be refused"
+else
+  ok "A slash in WG_DNS is refused"
+fi
 cleanup_mock_env
 
 echo ""

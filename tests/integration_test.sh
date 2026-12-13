@@ -81,7 +81,7 @@ scenario_start() {
   _CONTAINERS=""
   # Claimed only once it exists, or a failed create lets the EXIT trap delete
   # somebody else's network.
-  docker network create "$@" "$_net_name" >/dev/null || return
+  docker network create --label "$RUN_LABEL" "$@" "$_net_name" >/dev/null || return
   _NET="$_net_name"
 }
 
