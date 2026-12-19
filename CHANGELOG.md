@@ -6,9 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-19
+
 ### Changed
 
-- alpine 3.25.0 -> 3.25.1
+- alpine 3.25.0 -> 3.25.1 ([#10])
 
 ### Fixed
 
@@ -150,7 +152,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A healthcheck, and a log line when a peer connects or drops.
 - Examples for a basic setup, several clients, a full tunnel and an IPv6 endpoint.
 
-[Unreleased]: https://github.com/ivenos/compwire/compare/v1.0.4...HEAD
+[Unreleased]: https://github.com/ivenos/compwire/compare/v1.0.5...HEAD
+[1.0.5]: https://github.com/ivenos/compwire/compare/v1.0.4...v1.0.5
 [1.0.4]: https://github.com/ivenos/compwire/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/ivenos/compwire/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/ivenos/compwire/compare/v1.0.1...v1.0.2
@@ -161,6 +164,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 [0.1.2]: https://github.com/ivenos/compwire/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/ivenos/compwire/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ivenos/compwire/releases/tag/v0.1.0
+[#10]: https://github.com/ivenos/compwire/issues/10
 [#9]: https://github.com/ivenos/compwire/issues/9
 [#6]: https://github.com/ivenos/compwire/issues/6
 [#4]: https://github.com/ivenos/compwire/issues/4
