@@ -10,7 +10,7 @@ Everyone here follows the [Code of Conduct](.github/CODE_OF_CONDUCT.md).
 - Report security issues privately, as [SECURITY.md](.github/SECURITY.md) describes.
 - Read the [decisions](docs/decisions/README.md) before you propose a change.
 - Bigger changes, new features and anything that touches a decision start as an issue. Wait for the maintainer's go-ahead there before you open a pull request.
-- A declined request is closed as not planned and gets a row in the decisions.
+- A declined request is closed as not planned. It gets a row in the decisions if others would likely propose it again.
 
 ### Pull requests
 
@@ -68,7 +68,7 @@ sh tests/integration_test.sh compwire:test
 
 - POSIX sh, no bashisms. The image ships busybox ash.
 - Formatters run with their defaults and `.editorconfig`, and CI checks the formatting.
-- Shell scripts pass [ShellCheck](https://www.shellcheck.net/) and [shfmt](https://github.com/mvdan/sh): `shellcheck -S warning $(git ls-files '*.sh')` and `shfmt -d $(git ls-files '*.sh')`.
+- Shell scripts pass [ShellCheck](https://www.shellcheck.net/) and [shfmt](https://github.com/mvdan/sh): `bash .github/scripts/shell-scripts.sh | xargs -0 shellcheck -S warning` and `bash .github/scripts/shell-scripts.sh | xargs -0 shfmt -d`.
 - Quote every expansion. Validate every environment variable before it reaches the config file.
 - American English in code, comments, tests and docs.
 - A comment records only what the code can't show, in one or two lines.
@@ -111,6 +111,7 @@ Fixed
 
 - `CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with the sections in the order Security, Removed, Changed, Deprecated, Fixed, Added.
 - Every commit that changes something for users adds its entry under `Unreleased`. CI, tests and refactoring stay out.
+- The `Unreleased` heading can name the next version, such as `## [Unreleased] (1.2.0)`. It is higher than the last release. A release then takes only that version or a prerelease of it.
 - An entry is one short sentence in plain words that anyone understands. Details belong in the README.
 - What users have to act on after an update starts with `**Breaking:**` and goes under `Changed` or `Removed`.
 - An entry that goes back to an issue or a pull request ends with its number: `(#12)`. The release turns the numbers into links.
@@ -131,22 +132,25 @@ Fixed
 
 ### Decisions
 
-- Every decision is a row in [docs/decisions/README.md](docs/decisions/README.md). IDs count up from ADR-0001, and the date is written as `2026-01-31`.
-- A decision with weighed options or consequences for the design also gets a file `NNNN-title-with-dashes.md` in the [MADR 4.0.0 minimal format](https://github.com/adr/madr/blob/4.0.0/template/adr-template-minimal.md), with its `date` in the front matter. Its row links the file, with the file's title as link text.
+- Every decision is a row in [docs/decisions/README.md](docs/decisions/README.md). IDs count up from ADR-0001.
+- A row records a decision that rules out a change someone would likely propose. What the code, the README or the docs already show gets no row.
+- A decision with weighed options or consequences for the design also gets a file `NNNN-title-with-dashes.md` in the [MADR 4.0.0 minimal format](https://github.com/adr/madr/blob/4.0.0/template/adr-template-minimal.md). Its row links the file, with the file's title as link text.
 - A row that gets a file keeps its ID.
 - Decisions aren't rewritten. A change of course gets a new ID, and the old row reads `Replaced by ADR-NNNN. ~~old decision~~`.
 - A decision is discussed in its issue and lands with the pull request that implements it.
-- Source links the issue or pull request with its full URL.
+- A decision that goes back to an issue or a pull request ends with its number, linked with the full URL: `([#12](https://github.com/ivenos/compwire/issues/12))`.
 - `sh .github/scripts/decisions.sh` checks the table against the files.
 
 ### Releases
 
-- Run the Release workflow with the new version, such as `1.5.0`. It runs the tests, turns `Unreleased` into that version, tags the commit, publishes the image and builds a draft release with the notes from `CHANGELOG.md`.
+- Run the Release workflow with the new version, such as `1.5.0`, or leave it empty to take the version that the `Unreleased` heading names. It runs the tests, turns `Unreleased` into that version, tags the commit, publishes the image and builds a draft release with the notes from `CHANGELOG.md`.
 - A prerelease such as `2.0.0-beta.1` or `2.0.0-rc.1` tags the commit without a section of its own. Its notes come from `Unreleased`, which the next release turns into its version.
 - A tag pushed by hand builds the draft too, from the section of its version.
-- A merged Alpine update is released on its own as the next patch version, without a draft. If `Unreleased` lists more than dependencies, it waits for the next release.
+- `main` is always ready for a release. Work that shouldn't ship yet stays on a branch.
+- A merged Alpine update releases `main` on its own, without a draft. It takes the version that the `Unreleased` heading names, or the next patch version.
+- If `Unreleased` has a `**Breaking:**` entry but names no version, or a prerelease is out, the update waits for a release by hand and the Release run fails.
 - Every release and every tag pushed by hand publishes the image to GHCR and Docker Hub, for amd64 and arm64. A release moves `latest`, a prerelease such as `v2.0.0-rc.1` does not. Commits on `main` publish `dev`.
-- Every image carries an SBOM and a build provenance signed by GitHub.
+- Every image carries an SBOM and a build provenance, and GitHub keeps a signed build provenance of it.
 - A release updates the description on Docker Hub. The Docker Hub workflow updates it in between.
 - Images build in this repository's own jobs, not with docker/github-builder.
 - A published release is final. Its tag and files can't change.
@@ -157,9 +161,10 @@ Fixed
 - [Renovate](https://docs.renovatebot.com/) opens the bumps. [Dependabot](https://docs.github.com/en/code-security/dependabot) stays off.
 - Renovate merges every update on its own once CI passes, except for these, which the maintainer merges:
   - major updates, other than those of [GitHub Actions](https://docs.github.com/en/actions) and of tools that only build or test
-  - updates of the base image, other than patches
-  - updates of actions that only a release runs
+  - minor updates of the base image, other than those of `alpine`
+  - updates of `actions/attest`, `peter-evans/dockerhub-description` and `softprops/action-gh-release`
   - a package that replaces another
-- From the first release on, Renovate adds the bumps that reach users to the changelog under `Changed`, not GitHub Actions or test tools. The release adds the numbers of their pull requests. Other pull requests don't bump dependencies.
+- Renovate opens lock file maintenance and updates of test tools only on Saturdays and Sundays.
+- From the first release on, Renovate adds the bumps that reach users to the changelog under `Changed`, not GitHub Actions, test tools or lock file refreshes. The release adds the numbers of their pull requests. Other pull requests don't bump dependencies.
 - GitHub Actions and base images stay on version tags, not commit SHAs or digests.
 - A dependency that Renovate doesn't track goes into the changelog with `sh .github/scripts/changelog.sh dependency NAME FROM TO`.

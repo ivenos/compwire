@@ -2,9 +2,8 @@
 
 <img alt="compwire" src=".github/assets/compwire-logo.svg" width="50%">
 
-<a href="https://hub.docker.com/r/ivenos/compwire"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/docker/size/ivenos/compwire.svg?variant=secondary&amp;mode=dark"><img alt="Docker Image Size" src="https://shieldcn.dev/docker/size/ivenos/compwire.svg?variant=secondary&amp;mode=light"></picture></a>
-<a href="https://hub.docker.com/r/ivenos/compwire"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/docker/pulls/ivenos/compwire.svg?variant=secondary&amp;mode=dark"><img alt="Docker Pulls" src="https://shieldcn.dev/docker/pulls/ivenos/compwire.svg?variant=secondary&amp;mode=light"></picture></a>
-<a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/license-GPL_3.0.svg?variant=secondary&amp;mode=dark"><img alt="License" src="https://shieldcn.dev/badge/license-GPL_3.0.svg?variant=secondary&amp;mode=light"></picture></a>
+<a href="https://hub.docker.com/r/ivenos/compwire"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/docker/pulls/ivenos/compwire.svg?variant=outline&amp;mode=dark&amp;logo=docker&amp;logoColor=2496ED"><img alt="Docker Pulls" src="https://shieldcn.dev/docker/pulls/ivenos/compwire.svg?variant=outline&amp;mode=light&amp;logo=docker&amp;logoColor=2496ED"></picture></a>
+<a href="https://github.com/sponsors/ivenos"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Sponsor.svg?variant=outline&amp;mode=dark&amp;logo=githubsponsors&amp;logoColor=DB61A2"><img alt="Sponsor" src="https://shieldcn.dev/badge/Sponsor.svg?variant=outline&amp;mode=light&amp;logo=githubsponsors&amp;logoColor=BF3989"></picture></a>
 
 compwire is a minimal Docker image that runs WireGuard as a server or client, configured entirely via environment variables.
 
@@ -14,7 +13,7 @@ compwire is a minimal Docker image that runs WireGuard as a server or client, co
 
 ## Installation
 
-compwire needs a Linux host with WireGuard in the kernel (5.6 or newer). If the log says wg-quick could not bring up the interface, run `modprobe wireguard` on the host.
+compwire needs a Linux host with WireGuard in the kernel (5.6 or newer) and Docker 23 or newer. If the log says wg-quick could not bring up the interface, run `modprobe wireguard` on the host.
 
 Generate a key pair for each node. `genpsk` prints a pre-shared key instead.
 
@@ -136,6 +135,8 @@ Neither can be set from inside the container. The matching iptables rules are in
 ## License
 
 Copyright © Iven Schlösser. compwire is free software, licensed under the [GNU General Public License v3.0 only](LICENSE). You may use, modify and redistribute it. Anyone distributing a modified version must release it under the same license and make its source code available.
+
+The compwire logo is not covered by this license. All rights reserved.
 
 The Docker image is built on Alpine Linux and ships wireguard-tools and other packages, each under its own license.
 

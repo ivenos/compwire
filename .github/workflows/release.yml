@@ -4,8 +4,8 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: The new version, such as 1.5.0 or 2.0.0-rc.1
-        required: true
+        description: The new version, such as 1.5.0 or 2.0.0-rc.1. Empty takes the version that the Unreleased heading names
+        required: false
         type: string
   push:
     branches: [main]
@@ -54,12 +54,29 @@ jobs:
           fi
           if [ "$GITHUB_EVENT_NAME" = push ]; then
             unreleased=$(awk '/^## \[Unreleased\]/ { on = 1; next } on && /^(## \[|\[[^]]+\]: )/ { exit } on && NF' CHANGELOG.md)
-            if ! grep -q '^- alpine ' <<< "$unreleased" || grep -qvxE -e '### Changed' -e '- [^ ]+ [^ ]+ -> [^ ]+( \(#[0-9, #]+\))?' <<< "$unreleased"; then
-              echo "Unreleased has no Alpine update or lists more than dependencies, so it waits for the next release."
+            if ! grep -q '^- alpine ' <<< "$unreleased"; then
+              echo "Unreleased has no Alpine update, so it waits for the next release."
               exit 0
             fi
-            last=$(awk -F '[][]' '/^## \[[0-9]+\.[0-9]+\.[0-9]+\]/ { print $2; exit }' CHANGELOG.md)
-            VERSION="${last%.*}.$(( ${last##*.} + 1 ))"
+            if git describe --tags --abbrev=0 --match 'v*' | grep -q -- -; then
+              echo "::error::A prerelease is out, so the update waits for a release by hand."
+              exit 1
+            fi
+            sh .github/scripts/changelog.sh check
+            VERSION=$(sed -n 's/^## \[Unreleased\] (\(.*\))$/\1/p' CHANGELOG.md)
+            if [ -z "$VERSION" ]; then
+              if grep -q '^- \*\*Breaking:\*\* ' <<< "$unreleased"; then
+                echo "::error::Unreleased has a breaking change but names no version, so the update waits for a release by hand."
+                exit 1
+              fi
+              last=$(awk -F '[][]' '/^## \[[0-9]+\.[0-9]+\.[0-9]+\]/ { print $2; exit }' CHANGELOG.md)
+              VERSION="${last%.*}.$(( ${last##*.} + 1 ))"
+            fi
+          fi
+          [ -n "$VERSION" ] || VERSION=$(sed -n 's/^## \[Unreleased\] (\(.*\))$/\1/p' CHANGELOG.md)
+          if [ -z "$VERSION" ]; then
+            echo "::error::Enter the version, or name it in the Unreleased heading"
+            exit 1
           fi
           sh .github/scripts/changelog.sh release "$VERSION"
           git config user.name "github-actions[bot]"
@@ -104,5 +121,5 @@ jobs:
         with:
           tag_name: ${{ needs.tag.outputs.name }}
           body_path: ${{ runner.temp }}/notes.md
-          draft: ${{ github.ref_type == 'tag' || inputs.version != '' }}
+          draft: ${{ github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' }}
           prerelease: ${{ contains(needs.tag.outputs.name, '-') }}

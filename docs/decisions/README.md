@@ -2,5 +2,5 @@
 
 Reopen one of these with a case it gets wrong, not with a preference.
 
-| ID | Decision | Date | Source |
-|---|---|---|---|
+| ID | Decision |
+|---|---|
