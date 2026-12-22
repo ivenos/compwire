@@ -3,8 +3,8 @@ name: Test
 on:
   workflow_call:
     inputs:
-      ref:
-        description: The tag or commit to test, empty for the commit of the run
+      revision:
+        description: The tag or commit to test. If empty, the commit of this run
         required: false
         type: string
 
@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          ref: ${{ inputs.ref }}
+          ref: ${{ inputs.revision }}
 
       - name: Run tests
         run: sh tests/run_tests.sh
@@ -51,7 +51,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          ref: ${{ inputs.ref }}
+          ref: ${{ inputs.revision }}
 
       - name: Build image
         run: docker build -t compwire:test .

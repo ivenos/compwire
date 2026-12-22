@@ -13,7 +13,7 @@ Only the latest release gets security fixes.
 
 ## Verifying a release
 
-GitHub keeps a signed build provenance of every image. Check it with [GitHub CLI](https://cli.github.com/):
+Each image has a signed record of the commit and workflow that built it. Check an image with [GitHub CLI](https://cli.github.com/):
 
 ```sh
 gh attestation verify oci://ghcr.io/ivenos/compwire:<version> -R ivenos/compwire

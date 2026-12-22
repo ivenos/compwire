@@ -61,7 +61,7 @@ services:
 
 `WG_ADDRESS` has to match what the server sets in `WG_PEER_<ID>_ALLOWED_IPS` for this client. Otherwise the handshake succeeds, but the server drops every packet.
 
-Start both with `docker compose up -d`. The [examples](examples) cover several clients, a full tunnel, an IPv6 endpoint and Docker secrets.
+Start both with `docker compose up -d`.
 
 `docker compose down` takes the tunnel down. A killed container (`docker rm -f`, `docker kill`) leaves its interface on the host, and it keeps answering peers until the next start takes it over or `ip link del dev wg0` removes it.
 
@@ -128,9 +128,11 @@ sysctl -w net.ipv4.conf.all.src_valid_mark=1
 
 Neither can be set from inside the container. The matching iptables rules are in the [full-tunnel](examples/full-tunnel.yaml) and [multi-client](examples/multi-client.yaml) examples.
 
-## Contributing
+## Documentation
 
-[CONTRIBUTING.md](CONTRIBUTING.md) explains how to contribute and how the project is maintained.
+- [Examples](examples): compose files for several clients, a full tunnel, an IPv6 endpoint and Docker secrets
+- [Architecture](docs/architecture/README.md): how compwire works, its goals and its decisions
+- [Contributing](CONTRIBUTING.md): how to contribute and how the project is maintained
 
 ## License
 
