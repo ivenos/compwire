@@ -24,11 +24,10 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
       hs=$(wg show "$iface" latest-handshakes 2>/dev/null | awk 'NR==1{print $2}'); \
       case "$hs" in ''|*[!0-9]*) exit 1 ;; esac; \
       [ "$hs" != "0" ] || exit 1; \
-      max=185; ka="${WG_KEEPALIVE:-25}"; \
+      ka="${WG_KEEPALIVE:-25}"; \
       case "$ka" in ''|*[!0-9]*|0?*) ka=25 ;; esac; \
-      [ "$ka" -gt 60 ] && max=$(( ka + 125 )); \
       now=$(date +%s); \
       case "$now" in ''|*[!0-9]*) exit 1 ;; esac; \
-      [ $(( now - hs )) -le "$max" ]
+      [ $(( now - hs )) -le $(( ka + 170 )) ]
 
 ENTRYPOINT ["/entrypoint.sh"]

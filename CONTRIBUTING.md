@@ -110,7 +110,7 @@ Fixed
 - `CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with the sections in the order Security, Removed, Changed, Deprecated, Fixed, Added.
 - Every commit that changes something for users adds an entry under `Unreleased`. Changes to CI, tests and internal code get none.
 - An entry is one short sentence in plain words that anyone understands. Details belong in the README.
-- If users have to do something after an update, the entry starts with `**Breaking:**` and goes under `Changed` or `Removed`.
+- If users have to do something after an update or can no longer do something that worked before, the entry starts with `**Breaking:**` and goes under `Changed` or `Removed`.
 - If an entry comes from an issue or a pull request, it ends with the number: `(#12)`. The release turns the numbers into links.
 - `sh .github/scripts/changelog.sh check` checks the format.
 

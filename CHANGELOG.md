@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Breaking:** Pulling the Docker image needs Docker 23 or newer. Its download is smaller.
 
+### Fixed
+
+- The log reported a connected peer as disconnected for a short time.
+
 ## [1.0.5] - 2026-12-19
 
 ### Changed

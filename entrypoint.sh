@@ -1011,9 +1011,9 @@ fi
 monitor_connection() {
   _state="unknown"
   _gone=0
-  # Same window as the Dockerfile healthcheck: a handshake is renewed past 120s.
-  _window=185
-  [ "$MAX_KEEPALIVE" -gt 60 ] && _window=$((MAX_KEEPALIVE + 125))
+  # Same window as the Dockerfile healthcheck: WireGuard renews a handshake with
+  # the first packet after 120s, or after 165s if the other side opened the session.
+  _window=$((MAX_KEEPALIVE + 170))
   while sleep 30; do
     _now="$(date +%s)"
     if ! _hs_data="$(wg show "$WG_IFACE" latest-handshakes 2>/dev/null)"; then

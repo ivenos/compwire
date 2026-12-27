@@ -295,6 +295,7 @@ patch_entrypoint() {
 set_config_paths() {
   CONFIG_LIVE="$WG_CONFIG_DIR/${1}.conf"
   CONFIG_FILE="$CONFIG_LIVE.written"
+  rm -f "$CONFIG_FILE"
 }
 
 # Long enough for the monitor to log, without cutting the traps. Its sleep is
@@ -1871,16 +1872,13 @@ if [ ! -f "$DOCKERFILE" ]; then
   fail "The Dockerfile is not next to the suite, so the healthcheck cannot be checked against it"
 else
   #  The same arithmetic lives in the Dockerfile; nothing else notices a drift.
-  # shellcheck disable=SC2016
-  for _const in 'max=185' 'ka + 125' '"$ka" -gt 60'; do
-    if grep -qF "$_const" "$DOCKERFILE"; then
-      ok "The healthcheck still carries $_const"
-    else
-      fail "The healthcheck no longer carries $_const"
-    fi
-  done
+  if grep -qF 'ka + 170' "$DOCKERFILE"; then
+    ok "The healthcheck still carries ka + 170"
+  else
+    fail "The healthcheck no longer carries ka + 170"
+  fi
 fi
-#  The clock is pinned: the 184s case has one second of slack against the real one.
+#  The clock is pinned: the 194s case has one second of slack against the real one.
 PIN_NOW="$(date +%s)"
 cat >"$MOCK_BIN/date" <<EOF
 #!/bin/sh
@@ -1890,18 +1888,17 @@ EOF
 chmod +x "$MOCK_BIN/date"
 run_entrypoint_lingering WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" \
   "WG_PEER_A_PUBKEY=$K_BERLIN" WG_PEER_A_ALLOWED_IPS=10.77.0.2/32 \
-  "MOCK_HANDSHAKE=$((PIN_NOW - 184))" || true
+  "MOCK_HANDSHAKE=$((PIN_NOW - 194))" || true
 assert_stdout_contains "A handshake just inside the window counts" "Peer status: 1/1"
 run_entrypoint_lingering WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" \
   "WG_PEER_A_PUBKEY=$K_BERLIN" WG_PEER_A_ALLOWED_IPS=10.77.0.2/32 \
-  "MOCK_HANDSHAKE=$((PIN_NOW - 186))" || true
+  "MOCK_HANDSHAKE=$((PIN_NOW - 196))" || true
 assert_stdout_contains "A handshake just outside it does not" "Peer status: 0/1"
 cleanup_mock_env
 
 echo ""
-echo "=== Test 112: A keepalive over 60s widens the window, 60 itself does not ==="
+echo "=== Test 112: The monitor window is the keepalive plus 170s ==="
 setup_mock_env
-#  At ka=61 the boundary is one second wide, too narrow for the real clock.
 FIXED_NOW="$(date +%s)"
 cat >"$MOCK_BIN/date" <<EOF
 #!/bin/sh
@@ -1911,20 +1908,20 @@ EOF
 chmod +x "$MOCK_BIN/date"
 run_entrypoint_lingering WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" \
   "WG_SERVER_PUBKEY=$K_SRVPUB" WG_SERVER_ENDPOINT=1.2.3.4:51820 WG_KEEPALIVE=60 \
-  "MOCK_HANDSHAKE=$((FIXED_NOW - 186))" || true
-assert_stdout_contains "60 keeps the 185s window" "Peer status: 0/1"
+  "MOCK_HANDSHAKE=$((FIXED_NOW - 230))" || true
+assert_stdout_contains "230s is still connected with a keepalive of 60" "Peer status: 1/1"
 run_entrypoint_lingering WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" \
-  "WG_SERVER_PUBKEY=$K_SRVPUB" WG_SERVER_ENDPOINT=1.2.3.4:51820 WG_KEEPALIVE=61 \
-  "MOCK_HANDSHAKE=$((FIXED_NOW - 186))" || true
-assert_stdout_contains "61 widens it to ka + 125" "Peer status: 1/1"
-run_entrypoint_lingering WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" \
-  "WG_SERVER_PUBKEY=$K_SRVPUB" WG_SERVER_ENDPOINT=1.2.3.4:51820 \
-  "MOCK_HANDSHAKE=$((FIXED_NOW - 185))" || true
-assert_stdout_contains "185s is still connected" "Peer status: 1/1"
+  "WG_SERVER_PUBKEY=$K_SRVPUB" WG_SERVER_ENDPOINT=1.2.3.4:51820 WG_KEEPALIVE=60 \
+  "MOCK_HANDSHAKE=$((FIXED_NOW - 231))" || true
+assert_stdout_contains "231s is not" "Peer status: 0/1"
 run_entrypoint_lingering WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" \
   "WG_SERVER_PUBKEY=$K_SRVPUB" WG_SERVER_ENDPOINT=1.2.3.4:51820 \
-  "MOCK_HANDSHAKE=$((FIXED_NOW - 186))" || true
-assert_stdout_contains "186s is not" "Peer status: 0/1"
+  "MOCK_HANDSHAKE=$((FIXED_NOW - 195))" || true
+assert_stdout_contains "195s is still connected" "Peer status: 1/1"
+run_entrypoint_lingering WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" \
+  "WG_SERVER_PUBKEY=$K_SRVPUB" WG_SERVER_ENDPOINT=1.2.3.4:51820 \
+  "MOCK_HANDSHAKE=$((FIXED_NOW - 196))" || true
+assert_stdout_contains "196s is not" "Peer status: 0/1"
 rm -f "$MOCK_BIN/date"
 cleanup_mock_env
 
@@ -2330,13 +2327,13 @@ EOF
   hc_says unhealthy "A server whose interface carries no key is unhealthy" WG_ROLE=server "MOCK_IFACE_PUBKEY=(none)"
   hc_says unhealthy "A client whose interface carries no key is unhealthy" WG_ROLE=client "MOCK_IFACE_PUBKEY=(none)" "MOCK_HANDSHAKE=$NOW"
   hc_says healthy "A fresh handshake is healthy" WG_ROLE=client "MOCK_HANDSHAKE=$NOW"
-  hc_says healthy "184s is inside the default window" WG_ROLE=client "MOCK_HANDSHAKE=$((NOW - 184))"
-  hc_says healthy "185s is the last second inside it" WG_ROLE=client "MOCK_HANDSHAKE=$((NOW - 185))"
-  hc_says unhealthy "186s is outside it" WG_ROLE=client "MOCK_HANDSHAKE=$((NOW - 186))"
+  hc_says healthy "194s is inside the default window" WG_ROLE=client "MOCK_HANDSHAKE=$((NOW - 194))"
+  hc_says healthy "195s is the last second inside it" WG_ROLE=client "MOCK_HANDSHAKE=$((NOW - 195))"
+  hc_says unhealthy "196s is outside it" WG_ROLE=client "MOCK_HANDSHAKE=$((NOW - 196))"
   hc_says unhealthy "A peer that never handshook is unhealthy" WG_ROLE=client MOCK_HANDSHAKE=0
-  hc_says healthy "A long keepalive widens the window" WG_ROLE=client WG_KEEPALIVE=300 "MOCK_HANDSHAKE=$((NOW - 400))"
-  hc_says unhealthy "It widens it by exactly ka + 125" WG_ROLE=client WG_KEEPALIVE=300 "MOCK_HANDSHAKE=$((NOW - 426))"
-  hc_says unhealthy "A leading-zero keepalive falls back to 185s" WG_ROLE=client WG_KEEPALIVE=0300 "MOCK_HANDSHAKE=$((NOW - 300))"
+  hc_says healthy "A long keepalive widens the window" WG_ROLE=client WG_KEEPALIVE=300 "MOCK_HANDSHAKE=$((NOW - 470))"
+  hc_says unhealthy "It widens it to exactly ka + 170" WG_ROLE=client WG_KEEPALIVE=300 "MOCK_HANDSHAKE=$((NOW - 471))"
+  hc_says unhealthy "A leading-zero keepalive falls back to 195s" WG_ROLE=client WG_KEEPALIVE=0300 "MOCK_HANDSHAKE=$((NOW - 300))"
   printf '#!/bin/sh\nexit 1\n' >"$MOCK_BIN/date"
   chmod +x "$MOCK_BIN/date"
   hc_says unhealthy "A clock that fails does not report healthy" WG_ROLE=client "MOCK_HANDSHAKE=$NOW"

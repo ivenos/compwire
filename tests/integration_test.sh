@@ -215,6 +215,7 @@ scenario_run "$CL" \
   --network "wg-basic-$RUN" \
   --cap-add NET_ADMIN \
   -e WG_ROLE=client \
+  -e WG_IFACE=wg1 \
   -e "WG_PRIVATE_KEY=$CL_PRIV" \
   -e "WG_SERVER_PUBKEY=$SRV_PUB" \
   -e "WG_SERVER_ENDPOINT=${SRV_IP}:51820" \
@@ -243,10 +244,10 @@ else
 fi
 
 for _c in "$SRV" "$CL"; do
-  if docker exec "$_c" wg show wg0 >/dev/null 2>&1; then
-    ok "basic: $_c wg0 interface is up"
+  if docker exec "$_c" sh -c 'wg show "${WG_IFACE:-wg0}"' >/dev/null 2>&1; then
+    ok "basic: $_c WireGuard interface is up"
   else
-    fail "basic: $_c wg0 interface is not up"
+    fail "basic: $_c WireGuard interface is not up"
   fi
 done
 

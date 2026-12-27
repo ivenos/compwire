@@ -63,7 +63,7 @@ services:
 
 Start both with `docker compose up -d`.
 
-`docker compose down` takes the tunnel down. A killed container (`docker rm -f`, `docker kill`) leaves its interface on the host, and it keeps answering peers until the next start takes it over or `ip link del dev wg0` removes it.
+`docker compose down` takes the tunnel down. A killed container (`docker rm -f`, `docker kill`) leaves its interface on the host, and it keeps answering peers until the next start takes it over. To remove it, run `docker compose up -d` and then `docker compose down`.
 
 ## Environment variables
 
