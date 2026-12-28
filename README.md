@@ -80,6 +80,7 @@ Start both with `docker compose up -d`.
 | `WG_DNS` | - | DNS servers and search domains for the container's own resolver, comma-separated, at least one server |
 | `WG_MTU` | - | Interface MTU, 1280-9000 |
 | `WG_TABLE` | - | Routing table: `auto`, `off` or a table ID |
+| `WG_ENDPOINT_RESOLUTION_RETRIES` | `15` | Retries at startup when the lookup of an endpoint's hostname fails temporarily, a number or `infinity` |
 | `WG_PRE_UP` | - | Shell command run before the interface comes up |
 | `WG_POST_UP` | - | Shell command run after the interface comes up |
 | `WG_PRE_DOWN` | - | Shell command run before the interface goes down |

@@ -283,6 +283,14 @@ validate_table() {
   validate_uint "WG_TABLE" "$1" 1 4294967295
 }
 
+validate_resolution_retries() {
+  case "$1" in
+  infinity) return 0 ;;
+  '' | *[!0-9]*) die "WG_ENDPOINT_RESOLUTION_RETRIES must be a number or 'infinity' (got: '$1')." ;;
+  esac
+  validate_uint "WG_ENDPOINT_RESOLUTION_RETRIES" "$1" 0 2147483647
+}
+
 # Reject newlines - would inject extra config keys. YAML's '>' and '|' append one.
 validate_no_newline() {
   case "$2" in
@@ -431,7 +439,7 @@ _blank="${_blank% }"
 [ -n "$_blank" ] && die "Set but empty: ${_blank}. Compose substitutes a missing .env entry as an empty value; give the variable a value or leave it out entirely."
 
 # WG_PEER_* is checked per peer below.
-WG_KNOWN="WG_ROLE WG_IFACE WG_ADDRESS WG_PORT WG_MTU WG_TABLE WG_DNS"
+WG_KNOWN="WG_ROLE WG_IFACE WG_ADDRESS WG_PORT WG_MTU WG_TABLE WG_DNS WG_ENDPOINT_RESOLUTION_RETRIES"
 WG_KNOWN="$WG_KNOWN WG_PRIVATE_KEY WG_PRIVATE_KEY_FILE WG_PSK WG_PSK_FILE"
 WG_KNOWN="$WG_KNOWN WG_SERVER_PUBKEY WG_SERVER_ENDPOINT WG_ALLOWED_IPS WG_KEEPALIVE"
 WG_KNOWN="$WG_KNOWN WG_PRE_UP WG_POST_UP WG_PRE_DOWN WG_POST_DOWN"
@@ -505,6 +513,8 @@ fi
 [ -n "$WG_MTU" ] && validate_mtu "$WG_MTU"
 [ -n "$WG_TABLE" ] && validate_table "$WG_TABLE"
 [ -n "$WG_DNS" ] && validate_dns "$WG_DNS"
+# wg reads this one from the environment itself.
+[ -n "${WG_ENDPOINT_RESOLUTION_RETRIES:-}" ] && validate_resolution_retries "$WG_ENDPOINT_RESOLUTION_RETRIES"
 
 # Hooks are arbitrary shell commands by design - only block config-line injection.
 validate_no_newline "WG_PRE_UP" "$WG_PRE_UP"
@@ -984,7 +994,7 @@ log "Starting WireGuard (${WG_ROLE}) on ${WG_ADDRESS}..."
 IFACE_OURS=1
 # wg-quick prints diagnostics but no hint, and set -e would end the script here.
 wg-quick up "$WG_IFACE" ||
-  die "wg-quick could not bring up ${WG_IFACE} (see its output above). Common causes: the wireguard kernel module is not loaded on the host (modprobe wireguard), the container lacks NET_ADMIN, an Endpoint hostname that does not resolve (wg refuses the whole config over a single one), or a hook command failed."
+  die "wg-quick could not bring up ${WG_IFACE} (see its output above). Common causes: the wireguard kernel module is not loaded on the host (modprobe wireguard), the container lacks NET_ADMIN, WG_PORT is already in use, a full tunnel (0.0.0.0/0) needs net.ipv4.conf.all.src_valid_mark=1 on the host, an Endpoint hostname that does not resolve (wg refuses the whole config over a single one), or a hook command failed."
 # Straight after the call: a signal during the check below would tear down a live one.
 IFACE_UP=1
 

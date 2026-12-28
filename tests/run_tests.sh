@@ -1524,6 +1524,8 @@ else
 fi
 assert_stdout_contains "wg-quick failure names the usual causes" "modprobe wireguard"
 assert_stdout_contains "wg-quick failure names an unresolvable endpoint" "Endpoint hostname that does not resolve"
+assert_stdout_contains "wg-quick failure names a port in use" "WG_PORT is already in use"
+assert_stdout_contains "wg-quick failure names the full-tunnel sysctl" "net.ipv4.conf.all.src_valid_mark=1"
 assert_stdout_contains "Shutdown is not announced for an interface that never came up" "ERROR: wg-quick could not bring up"
 if grep -qF "Shutting down" "$TMPDIR_TEST/stdout.txt"; then
   fail "A failed start must not log a shutdown"
@@ -3368,6 +3370,39 @@ run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" "WG_PEER_BERLIN_PUBKEY=$K
 assert_stdout_not_contains "Peer variables are left to the peer check" "No such variable"
 run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" WG_PEER_BERLIN_PUBKY=x || true
 assert_stdout_contains "A misspelled peer attribute is still fatal" "Unknown peer variable"
+cleanup_mock_env
+
+echo ""
+echo "=== Test 195: WG_ENDPOINT_RESOLUTION_RETRIES takes a number or infinity ==="
+setup_mock_env
+for _good in 0 1 2147483647 infinity; do
+  if run_entrypoint WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" "WG_SERVER_PUBKEY=$K_SRVPUB" \
+    WG_SERVER_ENDPOINT=vpn.example.com:51820 "WG_ENDPOINT_RESOLUTION_RETRIES=$_good"; then
+    ok "Retries of $_good are accepted"
+  else
+    fail "Retries of $_good should be accepted"
+  fi
+  assert_stdout_not_contains "Retries of $_good are not reported as ignored" "ignored"
+done
+for _bad in -1 abc 1.5 015 2147483648 Infinity; do
+  if run_entrypoint WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" "WG_SERVER_PUBKEY=$K_SRVPUB" \
+    WG_SERVER_ENDPOINT=vpn.example.com:51820 "WG_ENDPOINT_RESOLUTION_RETRIES=$_bad"; then
+    fail "Retries of $_bad should fail"
+  else
+    ok "Retries of $_bad fail"
+  fi
+  assert_stdout_contains "The message for $_bad names the variable" "ERROR: WG_ENDPOINT_RESOLUTION_RETRIES must"
+done
+if run_entrypoint WG_ROLE=server "WG_PRIVATE_KEY=$K_PRIV" WG_ENDPOINT_RESOLUTION_RETRIES=abc; then
+  fail "A server should reject invalid retries too"
+else
+  ok "A server rejects invalid retries too"
+fi
+assert_stdout_contains "The message offers infinity" "must be a number or 'infinity'"
+run_entrypoint WG_ROLE=client "WG_PRIVATE_KEY=$K_PRIV" "WG_SERVER_PUBKEY=$K_SRVPUB" \
+  WG_SERVER_ENDPOINT=vpn.example.com:51820 WG_ENDPOINT_RESOLUTION_RETRIES=3 \
+  "MOCK_WGQUICK_ENVDUMP=$TMPDIR_TEST/wgquick.env" || true
+assert_contains "wg-quick inherits the retries" "WG_ENDPOINT_RESOLUTION_RETRIES=3" "$TMPDIR_TEST/wgquick.env"
 cleanup_mock_env
 
 echo ""

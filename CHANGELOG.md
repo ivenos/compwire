@@ -9,10 +9,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - **Breaking:** Pulling the Docker image needs Docker 23 or newer. Its download is smaller.
+- **Breaking:** An invalid `WG_ENDPOINT_RESOLUTION_RETRIES` stops the start.
+- The error for a failed start also names a port already in use and a missing `src_valid_mark` as causes.
 
 ### Fixed
 
 - The log reported a connected peer as disconnected for a short time.
+- The log reported `WG_ENDPOINT_RESOLUTION_RETRIES` as ignored, although it worked.
 
 ## [1.0.5] - 2026-12-19
 
